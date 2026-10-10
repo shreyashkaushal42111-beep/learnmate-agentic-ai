@@ -123,9 +123,10 @@ The default URL depends on your IBM Cloud region:
 ## 2 — Local Setup
 
 ### 2.1 Clone / Download the project
+
 ```bash
-git clone https://github.com/your-org/learnmate.git
-cd learnmate
+git clone https://github.com/shreyashkaushal42111-beep/learnmate-agentic-ai.git
+cd learnmate-agentic-ai
 ```
 
 ### 2.2 Create a virtual environment
@@ -259,6 +260,12 @@ rag_utils.build_index(force_rebuild=True)
 | State / Memory | SQLite via Python `sqlite3` |
 | UI | Streamlit |
 | Language | Python 3.10+ |
+
+## Dataset
+
+The knowledge base is stored in `data/courses.json`, containing topics for 5 domains (Frontend Development, Cybersecurity, UI/UX Design, Data Science, Cloud Computing) across beginner, intermediate and advanced levels.
+
+Dataset link: https://github.com/shreyashkaushal42111-beep/learnmate-agentic-ai/tree/main/data
 
 ---
 
