@@ -2,6 +2,24 @@
 
 LearnMate is an **agentic AI system** that creates personalised, adaptive week-by-week learning roadmaps for students. It is powered by **IBM watsonx.ai** (Granite model) for reasoning, **ChromaDB** for vector-based retrieval (RAG), and **Streamlit** for the chat-first UI.
 
+## Try the demo without an IBM API key
+
+From the repository directory, using Python 3.10 or later, install the dependencies in your virtual environment.
+
+```sh
+python -m pip install -r requirements.txt
+```
+
+Create a local `.env` file with this setting.
+
+```dotenv
+USE_MOCK=true
+```
+
+Start the app with `python -m streamlit run app.py` and open [localhost:8501](http://localhost:8501/). Create a student profile, answer the assessment questions, then try “I want more hands-on projects” to see how feedback revises the roadmap. This mode uses prepared responses in place of live Granite calls. The local retrieval model downloads on first use.
+
+For a live model, follow the [IBM Cloud setup](#1--ibm-cloud--watsonxai-setup) below.
+
 ---
 
 ## Architecture Overview
@@ -156,23 +174,7 @@ WATSONX_PROJECT_ID=your_watsonx_project_id_here
 GRANITE_MODEL_ID=ibm/granite-3-3-8b-instruct
 ```
 
-Then load it before running:
-
-**Windows (PowerShell):**
-```powershell
-Get-Content .env | ForEach-Object {
-    if ($_ -match "^([^#][^=]+)=(.+)$") {
-        [System.Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], "Process")
-    }
-}
-```
-
-**macOS / Linux:**
-```bash
-export $(grep -v '^#' .env | xargs)
-```
-
-Or install `python-dotenv` and add `from dotenv import load_dotenv; load_dotenv()` at the top of `app.py`.
+LearnMate loads `.env` automatically at startup. Environment variables already set in your shell take precedence.
 
 ### 2.5 Run the application
 ```bash
@@ -185,11 +187,11 @@ Open your browser at **http://localhost:8501**.
 
 ## 3 — Available Granite Models
 
-The default model is `ibm/granite-3-3-8b-instruct`. You can switch to any model available in your watsonx.ai instance:
+The code defaults to `ibm/granite-4-h-small`. The `.env` example above selects `ibm/granite-3-3-8b-instruct`. Choose a model available in your watsonx.ai instance.
 
 | Model ID | Description |
 |---|---|
-| `ibm/granite-3-3-8b-instruct` | Balanced — recommended (default) |
+| `ibm/granite-3-3-8b-instruct` | Model selected in the `.env` example |
 | `ibm/granite-3-2-8b-instruct` | Slightly faster, similar quality |
 | `ibm/granite-3-8b-instruct` | Earlier version |
 | `ibm/granite-13b-instruct-v2` | Larger, higher quality, slower |
@@ -284,7 +286,7 @@ WATSONX_URL=https://us-south.ml.cloud.ibm.com
 WATSONX_PROJECT_ID=your_watsonx_project_id_here
 ```
 
-No other code changes are required — the real API path in `agent.py` is fully intact and production-ready.
+Restart the app after changing modes so it reloads the model configuration.
 
 ---
 
