@@ -733,6 +733,7 @@ else:
                 feedback_keywords = [
                     "too easy", "too hard", "too fast", "too slow",
                     "skip", "faster", "slower", "more practice",
+                    "more hands-on", "more hands on", "more projects",
                     "go back", "change roadmap", "revise", "update",
                     "boring", "difficult", "challenging", "struggle",
                 ]
@@ -744,7 +745,6 @@ else:
                             st.session_state.student_id, user_msg
                         )
                     st.session_state.roadmap = revised
-                    memory.save_feedback(st.session_state.student_id, user_msg)
                     response = (
                         f"✅ Got your feedback! I've revised your roadmap accordingly.\n\n"
                         f"Switch to the **Roadmap** tab to see the updated plan. "
