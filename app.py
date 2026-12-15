@@ -567,10 +567,17 @@ with st.sidebar:
         if not students:
             st.info("No students found. Create a new student first.")
         else:
-            options = {f"{s['name']} ({s['domain']})": s["student_id"] for s in students}
-            chosen_label = st.selectbox("Select student", list(options.keys()))
+            # Keep profiles distinct even when students share a name and domain.
+            labels = {
+                student["student_id"]: f"{student['name']} ({student['domain']})"
+                for student in students
+            }
+            sid = st.selectbox(
+                "Select student",
+                list(labels),
+                format_func=lambda key: f"{labels[key]} · {key[:8]}",
+            )
             if st.button("📂 Load Profile", type="primary"):
-                sid = options[chosen_label]
                 state = memory.get_student_state(sid)
                 if state:
                     for k, v in DEFAULTS.items():
