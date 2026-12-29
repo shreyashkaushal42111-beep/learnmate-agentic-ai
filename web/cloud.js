@@ -6,7 +6,7 @@ import {
   GoogleAuthProvider, browserPopupRedirectResolver, signInWithPopup, linkWithPopup
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {
-  getFirestore, doc, collection, onSnapshot, FieldPath, deleteField, serverTimestamp,
+  getFirestore, doc, collection, getDocsFromServer, onSnapshot, FieldPath, deleteField, serverTimestamp,
   updateDoc, setDoc, runTransaction
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
@@ -63,6 +63,12 @@ export async function write(uid,plan,edits) {
     new FieldPath(...path),value===undefined?deleteField():value
   ]);
   return updateDoc(ref,"updatedAt",serverTimestamp(),...fields);
+}
+
+export async function readBack(uid){
+  const snapshot=await getDocsFromServer(plans(uid));
+  if(snapshot.metadata.hasPendingWrites || auth.currentUser?.uid!==uid)throw new Error("Not synced");
+  return snapshot.docs.map(d=>({...d.data(),id:d.id}));
 }
 
 // Never overwrite a plan already imported (and possibly edited) on another device.

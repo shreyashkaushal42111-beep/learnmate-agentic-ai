@@ -1,4 +1,4 @@
-import {readPlan,guestCandidates,syncQueue} from "./sync.js";
+import {readPlan,guestCandidates,syncQueue,desktopPlans,comparePlans} from "./sync.js";
 
 const $=s=>document.querySelector(s);
 const hint="learnmate.signed-in";
@@ -62,6 +62,7 @@ export function accounts({catalog,guest,reset,display,escape}) {
     $("#import").hidden=!ready || !candidates().length;
     $("#import").disabled=!!busy();
     if($("#logout")) $("#logout").disabled=!!busy() || !!modal.oncancel;
+    if($("#desktop")) $("#desktop").disabled=!ready || !!busy() || !!modal.oncancel;
   };
   const remember=value=>{
     try {
@@ -260,6 +261,69 @@ export function accounts({catalog,guest,reset,display,escape}) {
   $("#login").hidden=$("#signup").hidden=false;
   $("#import").onclick=chooseImport;
   $("#retry").onclick=()=>queue?.busy()?queue.flush():listen();
+  function desktopImport(){
+    if(!ready || busy() || !user)return;
+    const {uid,email}=user;
+    panel("Import desktop plans",
+      '<p class="muted">Choose the private JSON file made by LearnMate’s desktop exporter. Check that all profiles in this file belong to you.</p>'+
+      '<p class="account-email">Destination · '+escape(email)+'</p>'+
+      '<label>Desktop export<input type="file" id="desktop-file" accept=".json,application/json"></label>'+
+      '<div id="summary" role="status"></div>'+
+      '<button class="primary" id="transfer" disabled>Import plans</button>');
+    const file=$("#desktop-file"),go=$("#transfer"),summary=$("#summary");
+    let items=[];
+    file.onchange=async ()=>{
+      const selected=file.files[0];
+      items=[];go.disabled=true;
+      modal.querySelector(".issue").hidden=true;
+      summary.textContent="";
+      if(!selected)return;
+      try{
+        if(selected.size>2_000_000)throw new Error("Too large");
+        const data=JSON.parse(await selected.text());
+        if(!file.isConnected || selected!==file.files[0])return;
+        items=desktopPlans(catalog,data);
+        const stats=comparePlans(items,plans);
+        const count=fn=>items.reduce((n,item)=>n+fn(item),0);
+        summary.textContent=items.length+" plans · "+count(p=>p.desktop.weeks.reduce((n,w)=>n+w.topics.length,0))+
+          " topics · "+count(p=>Object.keys(p.done).length)+" completed · "+
+          count(p=>Object.keys(p.notes).length)+" lesson notes · "+
+          count(p=>Number(!!p.desktop.resources))+" resource notes · "+
+          count(p=>Number(!!p.desktop.revision))+" revision notes · "+
+          count(p=>p.desktop.feedback.length)+" feedback entries. Existing cloud plans stay unchanged.";
+        go.textContent=stats.missing?"Import "+stats.missing+" new plans":"Verify saved plans";
+        go.disabled=false;
+      }catch{problem("Choose a valid LearnMate desktop export with up to 50 plans and 2 MB of data.");}
+    };
+    go.onclick=async ()=>{
+      if(!items.length || busy() || user?.uid!==uid || !ready)return;
+      if(!navigator.onLine){problem("Connect to the internet before importing.");return;}
+      importing=true;status("saving");
+      go.disabled=file.disabled=$("#dismiss").disabled=true;
+      modal.oncancel=e=>e.preventDefault();
+      modal.querySelector(".issue").hidden=true;
+      go.textContent="Checking saved plans…";
+      try{
+        const missing=guestCandidates(catalog,items,plans);
+        if(missing.length)await api.importPlans(uid,missing);
+        const remote=await api.readBack(uid);
+        if(user?.uid!==uid || !go.isConnected)return;
+        const stats=comparePlans(items,remote);
+        if(stats.missing)throw new Error("Incomplete import");
+        panel("Desktop plans verified",'<p>'+stats.matched+' of '+items.length+
+          ' plans match the desktop export exactly. '+stats.different+' existing plans have different data and were kept unchanged.</p>'+
+          '<p class="muted">Open My plans on any device using the same account.</p>');
+      }catch{
+        if(go.isConnected)problem("Could not verify all plans. Reconnect and retry. Existing plans will not be overwritten.");
+        go.textContent="Retry import";
+      }finally{
+        importing=false;modal.oncancel=null;
+        if(go.isConnected)go.disabled=file.disabled=$("#dismiss").disabled=false;
+        if(user?.uid===uid)status(navigator.onLine?"ready":"offline");
+      }
+    };
+  }
+
   function accountPanel(){
     const linked=api.hasGoogle();
     panel("Account",'<p class="account-email">'+escape(user.email)+'</p><p class="muted">'+
@@ -267,8 +331,10 @@ export function accounts({catalog,guest,reset,display,escape}) {
       (linked?'<div class="connected">'+googleIcon+'Google connected</div>':
         '<p class="muted">Link your own Google account to sign in to these plans. The Google account you choose will have access to your notes and progress.</p>'+
         googleControl("Link Google"))+
-      '<button id="logout">Log out</button>');
+      '<button id="desktop">Import desktop plans</button><button id="logout">Log out</button>');
     if(!linked)prepareGoogle(user.uid);
+    $("#desktop").onclick=desktopImport;
+    $("#desktop").disabled=!ready || !!busy();
     $("#logout").disabled=!!busy();
     $("#logout").onclick=async ()=>{
       if(busy())return;

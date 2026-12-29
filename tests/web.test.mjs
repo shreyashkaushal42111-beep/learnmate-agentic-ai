@@ -5,7 +5,7 @@ import {registerHooks} from "node:module";
 import {googleMessage} from "../_site/account.js";
 import {answer, lessons, complete, review, revise, adjustment} from "../_site/study.js";
 import {planPDF} from "../_site/pdf.js";
-import {readPlan,changes,guestCandidates,syncQueue} from "../_site/sync.js";
+import {readPlan,changes,guestCandidates,syncQueue,desktopPlans,comparePlans} from "../_site/sync.js";
 
 const site = new URL("../_site/",import.meta.url);
 const catalog=JSON.parse(fs.readFileSync(new URL("catalog.json",site)));
@@ -34,7 +34,7 @@ test("Google sign-in and linking use separate SDK operations and guard the curre
     export const linkWithPopup=(...args)=>["link",...args];
     export let browserSessionPersistence, signInWithEmailAndPassword,
       createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged,
-      doc, collection, onSnapshot, FieldPath, deleteField, serverTimestamp, updateDoc, setDoc, runTransaction;
+      doc, collection, getDocsFromServer, onSnapshot, FieldPath, deleteField, serverTimestamp, updateDoc, setDoc, runTransaction;
   `;
   const url="data:text/javascript,"+encodeURIComponent(sdk);
   const hooks=registerHooks({
@@ -137,6 +137,45 @@ test("Ask about a lesson, apply feedback only to remaining weeks and resume",()=
 });
 
 const sample=()=>({...create("Frontend Development","beginner","Personal portfolio website"),id:crypto.randomUUID()});
+function imported(){
+  const p={...sample(),project:"Custom desktop project ".repeat(11)};
+  p.desktop={title:"An original plan",resources:"Read chapter three",revision:"Practise more",
+    feedback:[{text:"A private comment",date:"2025-10-20"}],profileLevel:"beginner",savedAt:null,
+    weeks:[{week:1,theme:"Explore",topics:["Custom topic: first","Custom topic: second"],
+      hands_on_task:"Compare both examples",estimated_hours:4}]};
+  p.done["1:2"]={due:null,stage:0,completedAt:"2025-11-02T12:00:00"};
+  p.notes["1:1"]="Draft note";
+  return p;
+}
+test("Desktop imports retain custom projects, topic order, private notes, dates and feedback",()=>{
+  const item=imported();
+  const [p]=desktopPlans(catalog,{format:"learnmate.desktop.v1",plans:[item]});
+  assert.deepEqual(p,item);
+  const rows=lessons(catalog,p);
+  assert.deepEqual(rows.map(r=>r.id),["1:1","1:2"]);
+  assert.equal(p.notes[rows[0].id],"Draft note");
+  assert.equal(p.done[rows[1].id].completedAt,"2025-11-02T12:00:00");
+  assert.equal(rows[0].practice,"Compare both examples");
+  assert.equal(revise(catalog,p,rows,"practice"),1);
+  assert.ok(p.tasks[1].includes("Compare both examples"));
+  assert.doesNotMatch(planPDF(p,rows),/Draft note|A private comment/);
+});
+test("A desktop batch fails closed for duplicate IDs, malformed weeks or unmatched progress",()=>{
+  const p=imported(),parse=plans=>desktopPlans(catalog,{format:"learnmate.desktop.v1",plans});
+  assert.throws(()=>parse([p,p]));
+  assert.throws(()=>parse([{...p,desktop:{...p.desktop,weeks:[]}}]));
+  assert.throws(()=>parse([{...p,notes:{"2:1":"missing"}}]));
+  assert.throws(()=>parse([{...p,desktop:{...p.desktop,feedback:[{text:3}]}}]));
+  assert.throws(()=>parse([{...p,privateKey:"not a plan field"}]));
+  assert.equal(readPlan(catalog,{...p,desktop:undefined}),null);
+});
+test("Read-back verifies every field and distinguishes missing or independently changed plans",()=>{
+  const p=imported(),q=imported(),r=imported();
+  const copy={...p,updatedAt:42,done:{"1:2":{stage:0,due:null,completedAt:"2025-11-02T12:00:00"}}};
+  const saved=[sample(),{...q,notes:{"1:1":"Edited elsewhere"}},copy];
+  assert.deepEqual(comparePlans([p,q,r],saved),{matched:1,different:1,missing:1});
+  assert.deepEqual(guestCandidates(catalog,[p,q,r],saved),[r]);
+});
 test("All signed-in plans round-trip, including note text, review dates and tasks",()=>{
   for(const [subject,domain] of Object.entries(catalog.subjects)){
     for(const [level,paths] of Object.entries(domain.paths)){

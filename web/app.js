@@ -117,15 +117,27 @@ function today() {
 function planView(){
   return `<section class="stack"><div class="between"><div><small>Project</small><h2>${safe(plan.project)}</h2></div>
     ${button("pdf","Download plan as PDF","primary")}</div>
+    ${plan.desktop?'<p class="muted">'+safe(plan.desktop.title)+' · '+plan.desktop.weeks.length+' weeks</p>':""}
     <div class="between"><input type="search" id="search" placeholder="Search topics and activities" aria-label="Find a topic">
     <label class="time">Session length<select id="minutes">${Object.keys(catalog.times).map(n=>'<option value="'+n+'" '+(Number(n)===plan.minutes?'selected':'')+'>'+n+' min</option>').join("")}</select></label></div>
     ${[...new Set(rows.map(r=>r.week))].map(week=>{
       const list=rows.filter(r=>r.week===week);
-      return `<details class="card week" ${active().week===week?"open":""}><summary>Week ${week} · ${safe(list[0].name)} (${list.filter(r=>plan.done[r.id]).length}/${list.length})</summary>
+      const saved=plan.desktop?.weeks[week-1];
+      return `<details class="card week" ${active().week===week?"open":""}><summary>Week ${week} · ${safe(saved?.theme || list[0].name)} (${list.filter(r=>plan.done[r.id]).length}/${list.length})</summary>
+        ${saved?.estimated_hours?'<small>'+saved.estimated_hours+' hours planned</small>':""}
         <p>${safe(plan.tasks[week]||list[0].task)}</p>
         ${list.map(row=>`<div class="line"><label><input type="checkbox" data-i="${rows.indexOf(row)}" ${plan.done[row.id]?"checked":""}>${safe(row.topic)}</label>${studyBtn(row)}</div>`).join("")}</details>`;
     }).join("")}<p id="empty" hidden>No matching weeks. Try a shorter topic name.</p>
     </section>`;
+}
+
+function planNotes(){
+  const d=plan.desktop;
+  if(!d || !(d.resources || d.revision || d.feedback.length))return "";
+  const section=(heading,text)=>text?'<p class="note"><strong>'+safe(heading)+'</strong><br>'+safe(text)+'</p>':"";
+  return '<details class="card"><summary>Plan notes and feedback</summary>'+
+    section("Resources",d.resources)+section("Revision",d.revision)+
+    d.feedback.map(f=>section("Feedback"+(f.date?" · "+f.date.slice(0,10):""),f.text)).join("")+'</details>';
 }
 
 function reviewView(){
@@ -135,7 +147,7 @@ function reviewView(){
      ${recall(queue[0],true)}<p class="muted">Remembered cards return in 3 days, then 7 days. A missed card returns tomorrow.</p>${studyBtn(queue[0])}`:
     `<h2>No reviews due today</h2>
       <p>${upcoming?"Next review · "+safe(upcoming.name)+" · "+safe(plan.done[upcoming.id].due):"Finish a topic to schedule its first review for tomorrow."}</p>${button("next","Back to study","primary fit")}`}
-    </section><h3>Your notebook</h3>
+    </section><h3>Your notebook</h3>${planNotes()}
     ${noted.length?noted.map(r=>`<details class="card"><summary>Week ${r.week} · ${safe(r.name)}</summary><p class="note">${safe(plan.notes[r.id])}</p>${studyBtn(r)}</details>`).join(""):'<p>Save notes under a lesson to find them here.</p>'}</div>`;
 }
 
@@ -192,7 +204,8 @@ function ask(value){
 
 $("#plans").onclick=()=>{
   dialog.innerHTML=`<div class="stack"><div class="between"><h2 id="library-title">My plans</h2>${button("close","Close","minor")}</div>
-    ${store.plans.map(item=>button("open",item.name+" · "+item.project+" · "+cap(item.level)+" · "+item.id.slice(0,6),"saved",'data-id="'+safe(item.id)+'"')).join("")}
+    ${store.plans.map(item=>button("open",item.name+" · "+(item.desktop?.title || item.project)+" · "+cap(item.level)+" · "+
+      (item.desktop?Object.keys(item.done).length+"/"+lessons(catalog,item).length+" topics · ":"")+item.id.slice(0,6),"saved",'data-id="'+safe(item.id)+'"')).join("")}
     ${button("new","Create another plan","primary")}</div>`;
   dialog.showModal();
 };

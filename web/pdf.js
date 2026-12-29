@@ -1,5 +1,4 @@
-// Text-based PDF using the standard Helvetica fonts. Only the public curriculum
-// and completion markers are exported. Personal notes are excluded from the PDF.
+// Include the project, topics, tasks and progress. Exclude private notes and feedback.
 export function planPDF(plan, rows) {
   const plain = value => String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
     .replace(/[–—]/g,"-").replace(/[’‘]/g,"'").replace(/[^\x20-\x7e]/g,"");
@@ -18,7 +17,7 @@ export function planPDF(plan, rows) {
     text(plan.subject,22,true);
     text(plan.level.toUpperCase()+"    /    "+plan.minutes+" min per topic    /    "+rows.filter(r=>plan.done[r.id]).length+" of "+rows.length+" complete",11);
     y-=10;
-    text("Project: "+plan.project,11,true);
+    for(const line of wrap("Project: "+plan.project))text(line,11,true);
     y-=15;
   }
   function wrap(value) {

@@ -14,6 +14,20 @@ LearnMate turns a project goal into an eight-week study plan. Choose a starting 
 
 You can also start as a guest. Guest data stays in this browser and is lost if you clear site data. The local Streamlit app uses a separate database. You can download your roadmap as a PDF from **Plan**.
 
+## Move desktop plans into your account
+
+From the desktop project directory, export a private snapshot to a new file outside the repository.
+
+```sh
+python export_plans.py --database learnmate.db --output ../learnmate-private.json
+```
+
+Sign in to the live app and open **Account → Import desktop plans**. Select your file, check the destination email and the counts, then confirm. Only import a database containing your own profiles. The app checks the saved data against the file. Repeating the import keeps existing cloud plans and never replaces newer work.
+
+The snapshot includes original weeks, custom topics, exercises, project details, feedback, notes and progress. Find imported plans under **My plans** and read their notes under **Review**. Older versions without a session length default to 30 minutes. Previously completed topics without a review date remain complete without adding overdue reminders.
+
+This is a one-time transfer. Future edits in the web app sync across devices. The original SQLite file stays local. Keep the export private and remove it after verification.
+
 ## Start locally
 
 Use Python 3.11–3.13 from the project directory.

@@ -2,10 +2,17 @@
 export const title = topic => topic.split(":")[0].trim();
 
 export function lessons(catalog, plan) {
-  const weeks = catalog.subjects[plan.subject].paths[plan.level][plan.project];
-  return weeks.flatMap(w => w.topics.map(topic => {
+  const weeks = plan.desktop?.weeks ?? catalog.subjects[plan.subject].paths[plan.level][plan.project];
+  return weeks.flatMap(w => w.topics.map((topic,index) => {
     const name = title(topic);
-    return {id: w.week + ":" + name, week:w.week, topic, name, task:w.hands_on_task, ...catalog.lessons[name]};
+    const id=w.week+":"+(plan.desktop?index+1:name);
+    const card=Object.hasOwn(catalog.lessons,name)?catalog.lessons[name]:{
+      intro:topic+". Start with one example you can explain.",
+      practice:w.hands_on_task || "Create an example and check the result.",
+      question:"How would you explain "+name+" to a classmate?",
+      answer:"Name the problem, show one example and explain how you would check the result."
+    };
+    return {id,week:w.week,topic,name,task:w.hands_on_task,...card};
   }));
 }
 
@@ -29,7 +36,12 @@ export function revise(catalog, plan, rows, mode) {
   const changed = new Set();
   for (const row of rows) {
     if (plan.done[row.id] || changed.has(row.week)) continue;
-    const task = catalog.changes[row.name][mode];
+    const options=Object.hasOwn(catalog.changes,row.name)?catalog.changes[row.name]:{
+      practice:row.practice+" Save a worked example for your project.",
+      simpler:"Write one example first. "+row.question,
+      challenge:row.practice+" Try a harder case and compare the results."
+    };
+    const task = Object.hasOwn(options,mode) && options[mode];
     if (!task) throw new Error("Unknown adjustment");
     plan.tasks[row.week] = task;
     changed.add(row.week);

@@ -5,13 +5,22 @@ service cloud.firestore {
       function owner() {
         return request.auth != null && request.auth.uid == uid;
       }
+      function validOutline(p) {
+        return !('desktop' in p) ? p.project.size() <= 200
+          : p.project.size() <= 512 && p.desktop is map
+          && p.desktop.keys().hasOnly(['title','resources','revision','feedback','profileLevel','savedAt','weeks'])
+          && p.desktop.title is string && p.desktop.title.size() <= 256
+          && p.desktop.resources is string && p.desktop.revision is string
+          && p.desktop.feedback is list && p.desktop.feedback.size() <= 100
+          && p.desktop.weeks is list && p.desktop.weeks.size() >= 1 && p.desktop.weeks.size() <= 8;
+      }
       function valid(p) {
         return planId.matches('[a-f0-9-]{36}') && p.id == planId
-          && p.keys().hasOnly(['id','name','subject','level','project','minutes','done','tasks','notes','history','updatedAt'])
+          && p.keys().hasOnly(['id','name','subject','level','project','minutes','done','tasks','notes','history','updatedAt','desktop'])
           && p.name is string && p.name.size() <= 50
           && p.subject is string && p.subject.size() <= 80
           && p.level in ['beginner','intermediate','advanced']
-          && p.project is string && p.project.size() <= 200
+          && p.project is string && validOutline(p)
           && p.minutes in [15,30,45,60]
           && p.done is map && p.done.size() <= 140
           && p.tasks is map && p.tasks.size() <= 8
