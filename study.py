@@ -6,8 +6,6 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from rag_utils import split_topics
-
 DATA = Path(__file__).with_name("data")
 TIMES = (15, 30, 45, 60)
 GUIDES = {
@@ -90,6 +88,15 @@ def lessons():
 
 def title(topic):
     return topic.split(":", 1)[0].strip()
+
+
+def split_topics(topics: list[str], count: int = 8) -> list[list[str]]:
+    """Balanced groups keep the original sequence and include every topic."""
+    if count <= 0:
+        raise ValueError("Choose a positive number of weeks.")
+    n = len(topics)
+    count = min(count, n)
+    return [topics[i*n//count:(i+1)*n//count] for i in range(count)]
 
 
 def make_plan(profile, project=None, minutes=30):

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
-import agent  # Loads the optional local environment before the SQLite store opens.
+import agent
 import memory
 import study
 from roadmap_pdf import generate_pdf
@@ -87,13 +87,9 @@ def assess(domain):
                 st.error("Enter an answer, even if you are just starting.")
             else:
                 turns = list(p["turns"])
-                try:
-                    result = agent.run_assessment_turn(domain, turns, reply.strip())
-                except Exception:
-                    st.warning("The coach is unavailable. Choose a level above or try again.")
-                else:
-                    p.update(turns=turns, result=result)
-                    st.rerun()
+                result = agent.run_assessment_turn(domain, turns, reply.strip())
+                p.update(turns=turns, result=result)
+                st.rerun()
     return None
 
 
@@ -297,13 +293,10 @@ def revise(sid, text):
         st.rerun()
 
 
-def coach_view(sid, focus, plan):
+def coach_view(sid, focus):
     with st.container(key="dialog"):
         box(f"Week {focus[0]} · {study.title(focus[1])}", "Study coach", tag="h2")
-        if agent.USE_MOCK:
-            st.caption("Library mode · Find course explanations, practice tasks and your next step.")
-        else:
-            st.caption("IBM Granite · Your question and study context are sent to watsonx.ai.")
+        st.caption("Ask about your lessons, practice tasks or progress. Answers come from your saved plan.")
         with st.container(height=245, autoscroll=True):
             if not ss.chat:
                 st.write("Ask about this lesson or choose a prompt below.")
@@ -324,13 +317,7 @@ def coach_view(sid, focus, plan):
                     ss.chat.append({"role": "user", "content": question})
                     ss.pending_feedback = question
                 else:
-                    with st.spinner("Finding an answer…"):
-                        try:
-                            reply = agent.answer_question(sid, question, focus, ss.chat)
-                        except Exception:
-                            reply = "The AI coach is unavailable. Here is the course library response.\n\n"
-                            done = study.progress(plan, memory.get_completed_topics(sid))[1]
-                            reply += study.local_answer(plan, focus, question, done)
+                    reply = agent.answer_question(sid, question, focus)
                     ss.chat.extend([{"role": "user", "content": question}, {"role": "assistant", "content": reply}])
                 st.rerun()
         if ss.get("pending_feedback"):
@@ -342,17 +329,11 @@ def coach_view(sid, focus, plan):
             cancel.button("Keep current plan", on_click=lambda: ss.pop("pending_feedback", None))
     with st.expander("Adjust my plan"):
         st.caption("Only unfinished weeks change. Completed topics and notes stay saved.")
-        if agent.USE_MOCK:
-            request = st.selectbox("Change the practice level", [
-                "More hands-on projects", "Simpler steps", "A harder challenge",
-            ])
-        else:
-            request = st.text_area("How should your practice change?", max_chars=1000)
+        request = st.selectbox("Change the practice level", [
+            "More hands-on projects", "Simpler steps", "A harder challenge",
+        ])
         if st.button("Apply to upcoming weeks"):
-            if request.strip():
-                revise(sid, request.strip())
-            else:
-                st.error("Describe the change you want.")
+            revise(sid, request)
         for row in memory.get_feedback_history(sid):
             st.text(f'{row["timestamp"][:10]} · {row["feedback"]}')
 
@@ -382,8 +363,6 @@ def workspace(sid):
        <div class="meta"><h2>{escape(plan['domain'])}</h2><span>{len(done)} of {len(items)} topics · {pct}%</span></div>
        <div class="track" role="progressbar" aria-label="Topics completed" aria-valuenow="{pct}"><span style="width:{pct}%"></span></div>
        </div>""")
-    if plan.get("source") == "Course library (AI unavailable)":
-        st.caption("The AI coach was unavailable during setup. Your tasks use the course library.")
     st.segmented_control("Workspace", ["Today", "Plan", "Review", "Coach"], required=True,
                          label_visibility="collapsed", key="view", width="stretch")
     if ss.view == "Plan":
@@ -391,7 +370,7 @@ def workspace(sid):
     elif ss.view == "Review":
         review_view(sid, items, cards, due, pending)
     elif ss.view == "Coach":
-        coach_view(sid, focus, plan)
+        coach_view(sid, focus)
     else:
         today(sid, plan, items, done, cards, focus, due)
 

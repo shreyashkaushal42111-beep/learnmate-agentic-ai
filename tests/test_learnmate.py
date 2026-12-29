@@ -1,4 +1,3 @@
-import json
 import os
 import tempfile
 import unittest
@@ -8,7 +7,7 @@ from unittest.mock import patch
 
 # Never initialize a developer's actual profile store during test discovery.
 _tmp = tempfile.TemporaryDirectory()
-with patch.dict(os.environ, LEARNMATE_DB=str(Path(_tmp.name) / "init.db"), USE_MOCK="true"):
+with patch.dict(os.environ, LEARNMATE_DB=str(Path(_tmp.name) / "init.db")):
     import agent
     import memory
     import study
@@ -105,28 +104,20 @@ class StudyTests(unittest.TestCase):
         self.assertIn("Supervised Learning", agent.answer_question(self.sid, "What's next?"))
         self.assertIn("0 of 10", agent.answer_question(self.sid, "My progress"))
 
-    @patch.object(agent, "USE_MOCK", False)
-    @patch("rag_utils.retrieve_topics_for_roadmap", return_value={"topics": ["example"]})
-    @patch("agent._chat")
-    def test_model_output_cannot_remove_progress_or_save_failed_revisions(self, chat, retrieve):
-        chat.return_value = '{"weeks":[]}'
+    def test_planning_and_coaching_need_no_network(self):
+        with patch("socket.socket.connect", side_effect=AssertionError("Unexpected network access")):
+            plan = agent.generate_roadmap(self.sid, minutes=15)
+            self.assertEqual(plan["minutes"], 15)
+            self.assertIn("Supervised Learning", agent.answer_question(self.sid, "Explain this topic"))
+            revised = agent.revise_roadmap(self.sid, "More challenging")
+            self.assertEqual(study.entries(revised).keys(), study.entries(plan).keys())
+            self.assertNotEqual(revised["weeks"][0], plan["weeks"][0])
+
+    def test_invalid_feedback_preserves_plan(self):
         with self.assertRaises(ValueError):
-            agent.revise_roadmap(self.sid, "new request")
+            agent.revise_roadmap(self.sid, "unrelated request")
         self.assertEqual(memory.get_roadmap(self.sid), self.plan)
         self.assertEqual(memory.get_feedback_history(self.sid), [])
-        chat.return_value = json.dumps({"weeks": [
-            {"week": n, "hands_on_task": f"Build a sample for milestone {n}"} for n in range(1, 9)
-        ]})
-        plan = agent.revise_roadmap(self.sid, "add practice")
-        self.assertEqual(plan["source"], "IBM Granite")
-        self.assertEqual(study.entries(plan).keys(), study.entries(self.plan).keys())
-
-    @patch.object(agent, "USE_MOCK", False)
-    @patch("rag_utils.retrieve_topics_for_roadmap", side_effect=RuntimeError)
-    def test_offline_fallback(self, retrieve):
-        plan = agent.generate_roadmap(self.sid)
-        self.assertEqual(list(study.entries(plan)), list(study.entries(self.plan)))
-        self.assertIn("unavailable", plan["source"])
 
     def test_streamlit_create_advance_undo_and_resume(self):
         from streamlit.testing.v1 import AppTest
