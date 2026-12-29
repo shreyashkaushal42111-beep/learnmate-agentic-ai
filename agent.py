@@ -160,6 +160,14 @@ def generate_roadmap(student_id, project=None, minutes=30):
     return plan
 
 
+def practice_options(topic, card):
+    return {
+        "practice": f"Apply this exercise to your project. {card['practice']} Save an example of the result.",
+        "simpler": f"Focus on {study.title(topic)}. Write one example, then answer this in your own words. {card['question']}",
+        "challenge": f"{card['practice']} Repeat with a difficult edge case and explain which approach worked better.",
+    }
+
+
 def revise_roadmap(student_id, feedback):
     state = memory.get_student_state(student_id)
     if not state or not state["roadmap"]:
@@ -182,11 +190,7 @@ def revise_roadmap(student_id, feedback):
     for week in weeks:
         topic = next(t for t in week["topics"] if (week["week"], t) not in done)
         card = study.lesson(topic, week)
-        tasks = {
-            "practice": f"Apply this exercise to your project. {card['practice']} Save an example of the result.",
-            "simpler": f"Focus on {study.title(topic)}. Write one example, then answer this in your own words. {card['question']}",
-            "challenge": f"{card['practice']} Repeat with a difficult edge case and explain which approach worked better.",
-        }
+        tasks = practice_options(topic, card)
         week["hands_on_task"] = tasks[mode]
     plan["_revision_note"] = f"Updated project tasks for {len(weeks)} unfinished weeks."
     memory.save_roadmap(student_id, plan, feedback=feedback)

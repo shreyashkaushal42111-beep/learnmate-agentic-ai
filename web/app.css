@@ -1,0 +1,108 @@
+:root{font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#162e31;background:#f6f8f6;--green:#106858;--pine:#103f38;--line:#d8e3dc;--muted:#506764;--mint:#eaf6ef;--gold:#f8ce6c}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1100px;padding:22px 36px 40px;line-height:1.55}
+[hidden]{display:none!important}
+header,footer,.brand,.between,.line,.choices,.prompts{display:flex;align-items:center;gap:12px}
+header,.between,footer{justify-content:space-between}
+header{margin-bottom:22px;min-height:44px}
+footer{color:var(--muted);font-size:13px;margin-top:24px}
+.brand{font-weight:800;font-size:25px;letter-spacing:-1.25px;color:var(--pine);gap:10px}
+main{outline:none}
+h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
+h1,h2,h3{font-weight:730;line-height:1.2;letter-spacing:-.04em}
+h1{font-size:clamp(30px,4vw,42px)}
+h2{font-size:27px}h3{font-size:20px;letter-spacing:-.025em}
+p{color:#425b58}h1+p,h2+p,h3+p,.week p,details p{margin-top:10px}
+a{color:var(--green);font-weight:620;text-underline-offset:3px}
+small{display:block;font-size:12px;letter-spacing:1.28px;text-transform:uppercase;color:#166450;font-weight:750;margin-bottom:7px;overflow-wrap:anywhere}
+.intro{margin:30px 0 24px}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(285px,1fr);gap:24px;align-items:start}
+.setup{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);align-items:stretch}
+.card,dialog,.preview,.course{background:white;border:1px solid var(--line);padding:24px;border-radius:21px;box-shadow:0 7px 21px #123e3509,0 1px 3px #1336290a}
+label,legend,button,summary{font-size:14px;font-weight:650}
+label,legend{display:block;padding:0}
+label span{font-weight:400;color:var(--muted)}
+input,textarea,select,button{width:100%;font:inherit;font-size:15px;color:inherit;border:1px solid #cfdcd6;border-radius:10px;background:#f8faf9;min-height:44px;min-width:0;padding:9px 13px}
+label select,label input,.choices:not(nav),textarea{margin-top:7px}
+select,input,textarea{font-weight:400}
+select,button,summary,input[type=checkbox]{cursor:pointer}
+button{width:auto;font-size:14px;font-weight:650;background:#fff;transition:background .15s,color .15s,border-color .15s}
+button:hover,select:hover,input:hover,textarea:hover{border-color:#458979}
+button:hover{color:var(--green);background:#f3fbf7}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #299579;outline-offset:2px}
+button.primary{background:var(--green);color:white;border-color:var(--green)}
+button.primary:hover{background:#084f43}
+button.primary span{margin-left:6px;font-size:17px;line-height:1}
+button.fit{align-self:start}
+button.plain{background:none;border:none;text-align:left;padding:3px 0;min-height:30px;color:var(--green)}
+button.minor{min-height:37px;padding:6px 12px;font-size:13px}
+button.saved{overflow-wrap:anywhere;text-align:left}
+#plans{padding-inline:22px}
+fieldset{padding:0;margin:0;border:none;min-width:0}
+.choices{gap:6px}
+.choices button{flex:1 1 0;padding-inline:6px;min-height:42px}
+.choices button[aria-pressed=true]{background:#def1e8;border-color:#32806c;color:#0c5648}
+.preview,.course{border:0;background:var(--pine);color:#fffcf3}
+.preview{padding:24px 29px;display:flex;flex-direction:column;justify-content:center}
+.preview img{display:block;width:100%;height:170px;margin:-5px auto 19px;object-fit:contain}
+.preview p,.course span{color:#d9ebe3}
+.preview small,.course small{color:#afeace}
+.pills{margin-top:18px}
+.pills span{display:inline-block;background:#27564d;font-size:13px;font-weight:600;padding:5px 12px;border-radius:30px;margin-right:8px}
+hr{width:100%;border:0;border-top:1px solid #477067;margin:22px 0 17px}
+.course{padding:19px 25px}
+.course span{font-size:14px}
+.between{flex-wrap:wrap}
+progress{display:block;appearance:none;width:100%;height:7px;border:none;background:#41655f;border-radius:12px;overflow:hidden;margin-top:16px;accent-color:var(--gold)}
+progress::-webkit-progress-bar{background:#41655f}
+progress::-webkit-progress-value{background:var(--gold);border-radius:12px}
+progress::-moz-progress-bar{background:var(--gold)}
+nav{margin:16px 0 20px}
+nav.choices{gap:8px}
+.tint,.answer{padding:16px 18px;border-radius:14px;background:var(--mint);color:#234d43;overflow-wrap:anywhere}
+.answer{background:#fff5d7;color:#564119}
+.answer small{color:#765627}
+.recall{border-top:1px solid var(--line);padding-top:18px}
+.muted{color:var(--muted);font-size:14px}
+details.card{padding:16px 20px;border-radius:14px}
+details[open] summary{margin-bottom:13px}
+summary{font-size:16px;overflow-wrap:anywhere}
+.line{margin-top:14px}
+.line button{flex:none}
+.line label{display:flex;align-items:center;font-size:15px;font-weight:500;gap:10px;flex:1}
+input[type=checkbox]{width:18px;height:18px;min-height:18px;flex:none;accent-color:var(--green);margin:0}
+textarea{min-height:120px;resize:vertical}
+.note,.messages div{white-space:pre-wrap;overflow-wrap:anywhere}
+.note{margin:10px 0}
+#search{flex:1 1 260px}
+.time{display:flex;align-items:center;gap:10px}
+.time select{width:auto;margin:0}
+.messages{height:255px;overflow-y:auto;padding:14px;background:#f6f8f7;border-radius:12px}
+.messages div{width:fit-content;max-width:85%;padding:10px 15px;border-radius:13px;margin:8px 0}
+.user{margin-left:auto!important;background:var(--green);color:white}
+.reply{background:white;border:1px solid var(--line)}
+.prompts{flex-wrap:wrap;gap:7px}
+#ask{margin:0}
+.adjust,[role=status].tint{margin:15px 0}
+dialog{width:min(500px,92%);color:inherit}
+dialog::backdrop{background:#0927258c}
+@media(max-width:760px){
+ body{padding:16px 15px 38px}
+ .grid,.setup{grid-template-columns:minmax(0,1fr);gap:16px}
+ .card,.course,.preview,dialog{padding:18px;border-radius:17px}
+ .preview img{height:118px}
+ .brand{font-size:22px;gap:7px}.brand img{width:33px;height:33px}
+ .intro{margin:18px 0}
+ header{margin-bottom:15px}
+ h2{font-size:23px}
+ .between{gap:7px}
+ #plans{padding-inline:12px}
+ nav.choices{gap:4px;margin:13px 0}
+ .choices button{padding-inline:3px;font-size:13px}
+ footer{font-size:12px}
+ footer a{white-space:nowrap}
+ .line{gap:7px}
+ .line label{font-size:14px}
+ input,textarea,select{font-size:16px}
+}

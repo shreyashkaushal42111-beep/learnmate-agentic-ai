@@ -1,6 +1,10 @@
 # LearnMate
 
+**[Open the live demo](https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/)** · [Run locally](#start-locally)
+
 LearnMate turns a project goal into an eight-week study plan. Choose a starting level or take a short assessment, pick a project and set aside 15, 30, 45 or 60 minutes per session. Each lesson includes a worked idea, a practical exercise and a question to answer from memory.
+
+The live demo runs in your browser without a sign-up. Plans, notes and review dates stay in that browser on that device. They do not sync with the desktop app. Clearing site data removes saved plans. You can download a PDF of your roadmap from **Plan**.
 
 ## Start locally
 
@@ -30,9 +34,9 @@ There are 140 lessons across Frontend Development, Data Science, UI/UX Design, C
 
 ## Data and privacy
 
-SQLite stores profiles, plans, feedback, notes and review dates in `learnmate.db`. Set `LEARNMATE_DB` to use another file. The app creates missing tables on startup. Existing plans keep their original topics. Custom topics without a matching lesson use the saved weekly exercise and a general recall prompt. Chat messages are session-only.
+In the local Streamlit app, SQLite stores profiles, plans, feedback, notes and review dates in `learnmate.db`. Set `LEARNMATE_DB` to use another file. The app creates missing tables on startup. Existing plans keep their original topics. Custom topics without a matching lesson use the saved weekly exercise and a general recall prompt. Chat messages are session-only.
 
-This is a personal workspace. Anyone with access to the same running installation can open the saved profiles. Keep the server local and keep the database out of Git. Stop the app before copying the database for backup.
+The local app is a personal workspace. Anyone with access to the same running installation can open the saved profiles. Keep the server local and keep the database out of Git. Stop the app before copying the database for backup.
 
 ## Project structure
 
@@ -43,8 +47,21 @@ This is a personal workspace. Anyone with access to the same running installatio
 | `data/courses.json`, `data/lessons.json` | Ordered subjects, projects and lesson cards keyed by topic title |
 | `agent.py` | Placement, coaching and project adjustments |
 | `memory.py`, `roadmap_pdf.py` | Local progress, notes, review scheduling and PDF downloads |
+| `build_site.py`, `web/` | Browser app and public curriculum export for GitHub Pages |
 
 Run `python -m unittest discover -s tests -v` to check curriculum coverage, saved progress, review scheduling, coaching, local planning and the Streamlit workflow with a temporary database.
+
+## Web deployment
+
+On each push to `main`, [GitHub Actions](.github/workflows/pages.yml) runs the Python tests, builds the browser app and checks it with Node.js 24. GitHub Pages publishes only the files in `_site/` after the checks pass.
+
+To preview the same build locally, run these commands and open [the web app](http://127.0.0.1:8514/).
+
+```sh
+python build_site.py
+node --test tests/web.test.mjs
+python -m http.server 8514 --bind 127.0.0.1 --directory _site
+```
 
 ## Further reading
 
