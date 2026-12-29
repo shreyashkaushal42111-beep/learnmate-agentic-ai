@@ -2,7 +2,8 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 import {
   initializeAuth, browserSessionPersistence, signInWithEmailAndPassword,
-  createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged
+  createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged,
+  GoogleAuthProvider, browserPopupRedirectResolver, signInWithPopup, linkWithPopup
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {
   getFirestore, doc, collection, onSnapshot, FieldPath, deleteField, serverTimestamp,
@@ -22,6 +23,24 @@ export const login=(email,password)=>signInWithEmailAndPassword(auth,email,passw
 export const signup=(email,password)=>createUserWithEmailAndPassword(auth,email,password);
 export const reset=email=>sendPasswordResetEmail(auth,email);
 export const logout=()=>signOut(auth);
+
+// Load the popup resolver only for an explicit click. Password and guest
+// sessions do not need a third-party frame.
+export function hasGoogle() {
+  return auth.currentUser?.providerData.some(item=>item.providerId===GoogleAuthProvider.PROVIDER_ID);
+}
+
+export function google(uid=null) {
+  const provider=new GoogleAuthProvider();
+  provider.setCustomParameters({prompt:"select_account"});
+  if(uid===null){
+    if(auth.currentUser)throw new Error("Already signed in.");
+    return signInWithPopup(auth,provider,browserPopupRedirectResolver);
+  }
+  // Linking must retain the original UID, even when the Google address differs.
+  if(auth.currentUser?.uid!==uid)throw new Error("Sign in again.");
+  return linkWithPopup(auth.currentUser,provider,browserPopupRedirectResolver);
+}
 
 function plans(uid) {
   if(auth.currentUser?.uid!==uid)throw new Error("Sign in again.");

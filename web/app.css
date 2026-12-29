@@ -91,6 +91,14 @@ textarea{min-height:120px;resize:vertical}
 #sync:before{content:"";display:inline-block;vertical-align:middle;width:7px;height:7px;margin-right:7px;background:currentColor;border-radius:50%}
 #sync[data-state="offline"],#sync[data-state="saving"]{color:#805811}
 #identity{width:min(450px,94%)}
+#identity .google{display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;border:1px solid #747775;color:#1f1f1f;font:500 14px/20px Roboto,"Segoe UI",Arial,sans-serif;letter-spacing:.25px;padding:11px 14px;border-radius:22px}
+#identity .google:hover:not(:disabled){background:#f6f8fc;box-shadow:0 1px 3px #20212426}
+.google img{flex-shrink:0}
+.divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}
+.divider::before,.divider::after{content:"";flex:1;border-top:1px solid var(--line)}
+#identity .google-help{margin:-6px 0 0;font-size:14px}
+#identity .account-email{overflow-wrap:anywhere}
+#identity .connected{display:flex;align-items:center;gap:9px;font-weight:600;color:var(--green)}
 #identity b,.issue,#identity .issue,#sync[data-state="failed"],#sync[data-state="partial"],#sync[data-state="unavailable"]{color:#ab2536}
 .issue{display:block;font-size:14px;font-weight:500}
 .issue:not(:empty){margin-top:5px}

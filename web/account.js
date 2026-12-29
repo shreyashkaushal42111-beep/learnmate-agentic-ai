@@ -1,8 +1,10 @@
 import {readPlan,guestCandidates,syncQueue} from "./sync.js";
 
 const $=s=>document.querySelector(s);
-const modal=$("#identity"), info=$("#sync");
 const hint="learnmate.signed-in";
+const googleIcon='<img src="./google.svg" width="20" height="20" alt="">';
+const googleControl=label=>'<button type="button" class="google" id="google" disabled>'+
+  googleIcon+'<span>'+label+'</span></button><p class="issue google-help" role="alert" hidden></p>';
 const notices={
   loading:"Loading your plans…",ready:"Synced",saving:"Saving…",
   failed:"Changes not saved. Stay on this page and retry.",
@@ -24,7 +26,32 @@ function message(error){
   }
 }
 
+export function googleMessage(error,linking=false){
+  switch(error.code){
+    case "auth/popup-closed-by-user":case "auth/cancelled-popup-request":
+      return "Google sign-in was canceled. You can try again.";
+    case "auth/popup-blocked":
+      return "Allow pop-ups for this site and try Google again.";
+    case "auth/account-exists-with-different-credential":
+      return "Log in with your original method, then open Account and select Link Google.";
+    case "auth/credential-already-in-use":case "auth/email-already-in-use":
+      return "This Google account already belongs to another LearnMate account. Your plans are unchanged.";
+    case "auth/provider-already-linked":
+      return "Google is already linked to this account.";
+    case "auth/network-request-failed":
+      return "Check your internet connection and try Google again.";
+    case "auth/user-disabled":case "auth/too-many-requests":return message(error);
+    case "auth/unauthorized-domain":case "auth/operation-not-allowed":
+      return "Google sign-in is unavailable on this site. Open the live LearnMate app or use email.";
+    case "auth/web-storage-unsupported":case "auth/operation-not-supported-in-this-environment":
+      return "Open LearnMate in your regular browser with site storage enabled.";
+    default:return linking?"Could not link Google. Your plans are unchanged. Try again.":
+      "Google sign-in could not finish. Try again in your regular browser or use email.";
+  }
+}
+
 export function accounts({catalog,guest,reset,display,escape}) {
+  const modal=$("#identity"), info=$("#sync");
   let api,connecting,user,queue,stop,plans=[],ready=false,importing=false,unreadable=false;
   const busy=()=>importing || queue?.busy();
   const candidates=()=>guestCandidates(catalog,guest().plans,plans);
@@ -34,7 +61,7 @@ export function accounts({catalog,guest,reset,display,escape}) {
     $("#retry").hidden=!["failed","unavailable"].includes(state);
     $("#import").hidden=!ready || !candidates().length;
     $("#import").disabled=!!busy();
-    if($("#logout")) $("#logout").disabled=!!busy();
+    if($("#logout")) $("#logout").disabled=!!busy() || !!modal.oncancel;
   };
   const remember=value=>{
     try {
@@ -105,15 +132,47 @@ export function accounts({catalog,guest,reset,display,escape}) {
   }
   modal.onclose=()=>{if(!modal.open)modal.replaceChildren()};
   const problem=text=>{
-    const box=modal.querySelector(".issue");
+    const box=modal.querySelector(".issue[role=alert]:not(.google-help)");
     if(box){box.textContent=text;box.hidden=false;}
   };
+
+  function prepareGoogle(uid=null){
+    const button=$("#google"),label=button.querySelector("span"),title=label.textContent;
+    const help=modal.querySelector(".google-help");
+    const notify=text=>{help.textContent=text;help.hidden=!text;};
+    // Prepare before the click so popup creation stays in the user's gesture.
+    connect().then(()=>{
+      if(button.isConnected && !modal.oncancel)button.disabled=false;
+    }).catch(()=>notify("Could not load Google sign-in. Check your connection and reopen this window."));
+    button.onclick=async ()=>{
+      if(!navigator.onLine){notify("Connect to the internet and try again.");return;}
+      const controls=[...modal.querySelectorAll("button,input")].filter(el=>!el.disabled);
+      controls.forEach(el=>el.disabled=true);
+      modal.oncancel=e=>e.preventDefault();
+      modal.querySelectorAll(".issue[role=alert]").forEach(el=>el.hidden=true);
+      notify("");
+      label.textContent="Waiting for Google…";
+      try{
+        await api.google(uid);
+        if(uid && user?.uid===uid)accountPanel();
+      }catch(error){
+        notify(googleMessage(error,!!uid));
+      }finally{
+        label.textContent=title;
+        controls.forEach(el=>el.disabled=false);
+        modal.oncancel=null;
+        if($("#logout"))$("#logout").disabled=!!busy();
+        if(button.isConnected)button.focus();
+      }
+    };
+  }
 
   function form(mode,email=""){
     const signup=mode==="signup",recover=mode==="reset";
     const title=signup?"Sign up":recover?"Reset password":"Log in";
     panel(title,'<p class="muted">'+(recover?"Enter your account email to request a reset link.":
       "Access your study plans, notes and progress on any device.")+'</p>'+
+      (recover?"":googleControl("Continue with Google")+'<div class="divider">or use email</div>')+
       '<form class="stack" id="credentials" novalidate>'+
       '<label>Email <b>*</b><input type="email" required autocomplete="username" maxlength="254" id="email" value="'+escape(email)+'">'+
       '<span class="issue" id="email-error"></span></label>'+
@@ -124,7 +183,8 @@ export function accounts({catalog,guest,reset,display,escape}) {
       '<div class="between"><button class="plain" id="switch">'+(signup||recover?'Back to login':'Create an account')+'</button>'+
       (!recover&&!signup?'<button class="plain" id="forgot">Forgot password?</button>':'')+'</div>');
     const address=$("#email"),password=$("#password"),again=$("#confirm");
-    address.focus();
+    if(recover)address.focus();
+    else prepareGoogle();
     $("#switch").onclick=()=>form(signup||recover?"login":"signup",address.value);
     if($("#forgot"))$("#forgot").onclick=()=>form("reset",address.value);
     for(const input of [address,password,again].filter(Boolean)){
@@ -153,7 +213,7 @@ export function accounts({catalog,guest,reset,display,escape}) {
       const submit=target.querySelector("button");
       const label=submit.textContent;
       submit.textContent=recover?"Sending…":signup?"Creating account…":"Logging in…";
-      modal.querySelector(".issue[role=alert]").hidden=true;
+      modal.querySelectorAll(".issue[role=alert]").forEach(el=>el.hidden=true);
       modal.oncancel=e=>e.preventDefault();
       try{
         await connect();
@@ -200,15 +260,22 @@ export function accounts({catalog,guest,reset,display,escape}) {
   $("#login").hidden=$("#signup").hidden=false;
   $("#import").onclick=chooseImport;
   $("#retry").onclick=()=>queue?.busy()?queue.flush():listen();
-  $("#account").onclick=()=>{
+  function accountPanel(){
+    const linked=api.hasGoogle();
     panel("Account",'<p class="account-email">'+escape(user.email)+'</p><p class="muted">'+
-      escape(info.textContent)+'</p><button id="logout">Log out</button>');
+      escape(info.textContent)+'</p>'+
+      (linked?'<div class="connected">'+googleIcon+'Google connected</div>':
+        '<p class="muted">Link your own Google account to sign in to these plans. The Google account you choose will have access to your notes and progress.</p>'+
+        googleControl("Link Google"))+
+      '<button id="logout">Log out</button>');
+    if(!linked)prepareGoogle(user.uid);
     $("#logout").disabled=!!busy();
     $("#logout").onclick=async ()=>{
       if(busy())return;
       try{await api.logout()}catch{problem("Log out failed. Please try again.");}
     };
-  };
+  }
+  $("#account").onclick=accountPanel;
   addEventListener("beforeunload",e=>{
     if(busy()){queue?.flush();e.preventDefault();e.returnValue=true;}
   });

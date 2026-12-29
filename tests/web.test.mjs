@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {registerHooks} from "node:module";
+import {googleMessage} from "../_site/account.js";
 import {answer, lessons, complete, review, revise, adjustment} from "../_site/study.js";
 import {planPDF} from "../_site/pdf.js";
 import {readPlan,changes,guestCandidates,syncQueue} from "../_site/sync.js";
@@ -12,9 +14,73 @@ const create=(subject,level,project)=>({
 });
 
 test("Only the browser app and public data are published",()=>{
-  assert.deepEqual(fs.readdirSync(site).sort(),["account.js","app.css","app.js","book.svg","catalog.json","cloud.js","index.html","logo.svg","pdf.js","study.js","sync.js"]);
+  assert.deepEqual(fs.readdirSync(site).sort(),["account.js","app.css","app.js","book.svg","catalog.json","cloud.js","google.svg","index.html","logo.svg","pdf.js","study.js","sync.js"]);
   assert.equal(Object.keys(catalog.lessons).length,140);
   assert.deepEqual(catalog.times["30"],[10,15,5]);
+});
+
+test("Google sign-in and linking use separate SDK operations and guard the current account",async()=>{
+  // Exercise the shipped client without an external login, tokens or database writes.
+  const sdk=`
+    export const initializeApp=()=>({}), getFirestore=()=>({});
+    export const auth={currentUser:null};
+    export const initializeAuth=()=>auth;
+    export const browserPopupRedirectResolver={};
+    export class GoogleAuthProvider {
+      static PROVIDER_ID="google.com";
+      setCustomParameters(values){this.params=values}
+    }
+    export const signInWithPopup=(...args)=>["login",...args];
+    export const linkWithPopup=(...args)=>["link",...args];
+    export let browserSessionPersistence, signInWithEmailAndPassword,
+      createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged,
+      doc, collection, onSnapshot, FieldPath, deleteField, serverTimestamp, updateDoc, setDoc, runTransaction;
+  `;
+  const url="data:text/javascript,"+encodeURIComponent(sdk);
+  const hooks=registerHooks({
+    resolve(specifier,context,next){
+      if(specifier.startsWith("https://www.gstatic.com/firebasejs/"))return {url,shortCircuit:true};
+      return next(specifier,context);
+    }
+  });
+  try {
+    const {auth,browserPopupRedirectResolver}=await import(url);
+    const cloud=await import("../_site/cloud.js");
+    const [action,client,provider,resolver]=cloud.google();
+    assert.equal(action,"login");
+    assert.equal(client,auth);
+    assert.equal(provider.params.prompt,"select_account");
+    assert.equal(resolver,browserPopupRedirectResolver);
+    assert.throws(()=>cloud.google("a"));
+    auth.currentUser={uid:"a",providerData:[{providerId:"password"}]};
+    assert.equal(cloud.hasGoogle(),false);
+    assert.throws(()=>cloud.google("b"));
+    assert.throws(()=>cloud.google());
+    const [link,user,,linkResolver]=cloud.google("a");
+    assert.equal(link,"link");
+    assert.equal(user,auth.currentUser);
+    assert.equal(linkResolver,resolver);
+    user.providerData.push({providerId:"google.com"});
+    assert.equal(cloud.hasGoogle(),true);
+  } finally {hooks.deregister();}
+});
+
+test("Google sign-in handles canceled popups, blocked popups and existing accounts",()=>{
+  const notice=code=>googleMessage({code:"auth/"+code});
+  assert.match(notice("popup-blocked"),/Allow pop-ups/);
+  assert.match(notice("popup-closed-by-user"),/canceled/);
+  assert.match(notice("account-exists-with-different-credential"),/Link Google/);
+  assert.match(notice("credential-already-in-use"),/unchanged/);
+  assert.match(notice("unauthorized-domain"),/live LearnMate/);
+});
+
+test("Popup auth can load its SDK and project iframe without allowing arbitrary frames",()=>{
+  const html=fs.readFileSync(new URL("index.html",site),"utf8");
+  const cloud=fs.readFileSync(new URL("cloud.js",site),"utf8");
+  const domain=cloud.match(/authDomain:"([^"]+)"/)[1];
+  assert.ok(html.includes("frame-src https://"+domain+"/__/auth/"));
+  assert.match(html,/script-src [^;]+https:\/\/apis\.google\.com;/);
+  assert.ok(!cloud.includes("addScope("));
 });
 
 test("Each project covers all eight weeks and exports a plan",()=>{

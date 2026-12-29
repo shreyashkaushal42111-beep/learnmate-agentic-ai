@@ -41,7 +41,7 @@ def catalog():
 
 def build(target):
     target.mkdir(parents=True, exist_ok=True)
-    client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js")
+    client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js", "google.svg")
     safe = {*client, "book.svg", "logo.svg", "catalog.json"}
     if any(f.name not in safe or f.is_symlink() for f in target.iterdir()):
         raise ValueError("Use an empty directory for the site build")

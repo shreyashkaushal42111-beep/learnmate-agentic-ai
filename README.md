@@ -6,9 +6,11 @@ LearnMate turns a project goal into an eight-week study plan. Choose a starting 
 
 ## Pick up where you left off
 
-1. Open [LearnMate](https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/) and select **Sign up** with your email and password. Use **Log in** on another device with the same email. **Forgot password?** sends a reset link.
+1. Open [LearnMate](https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/) and select **Sign up** or **Log in**. Choose **Continue with Google** and pick your Google account. The first sign-in creates your LearnMate account. Use the same Google account on your other devices. Email and password are also available.
 2. Create a plan or open **My plans**. Signed-in changes to your plans, notes, completed topics, session length, project exercises and review dates sync automatically. Wait for **Synced** before closing the tab.
 3. Already have plans in this browser? Select **Import guest plans**, check your own plans and choose **Copy selected plans**. This copies their current progress into your account once. The guest originals stay on this device. Future edits to the guest copies stay local.
+
+**Already using a password?** Log in as usual, open **Account** and choose **Link Google**. Choose your own Google account. It will have access to your existing plans without copying them. If Google already belongs to a different LearnMate account, the workspaces stay separate. **Forgot password?** sends a reset link for email accounts.
 
 You can also start as a guest. Guest data stays in this browser and is lost if you clear site data. The local Streamlit app uses a separate database. You can download your roadmap as a PDF from **Plan**.
 
@@ -40,7 +42,7 @@ There are 140 lessons across Frontend Development, Data Science, UI/UX Design, C
 
 ## Data and privacy
 
-The live app uses Firebase Authentication for email sign-in and Cloud Firestore for account data. Each account can read and write only its own plans under `users/{uid}/plans/{planId}`. A sign-in lasts for the browser tab session. Use **Account → Log out** on shared devices. Chat messages stay in memory. Personal notes are excluded from the plan PDF.
+The live app uses Firebase Authentication for Google and email sign-in and Cloud Firestore for account data. Each account can read and write only its own plans under `users/{uid}/plans/{planId}`. LearnMate requests no additional Google permissions for Drive, Gmail or contacts. A sign-in lasts for the browser tab session. Use **Account → Log out** on shared devices. Chat messages stay in memory. Personal notes are excluded from the plan PDF.
 
 Keep the tab open during a connection outage so pending changes can sync after reconnection. Edits to different lessons are saved separately. If two devices edit the same note, the last saved edit wins.
 
@@ -67,7 +69,9 @@ Run `python -m unittest discover -s tests -v` to check curriculum coverage, save
 
 On each push to `main`, [GitHub Actions](.github/workflows/pages.yml) runs the Python tests, builds the browser app and checks it with Node.js 24. GitHub Pages publishes only the files in `_site/` after the checks pass.
 
-For your own deployment, create a Firebase web app, enable Email/Password in Authentication, create a Firestore database in production mode and publish [the access rules](firestore.rules) in the Firestore console. Replace the public web configuration in `web/cloud.js` with your project's identifiers. Keep private credentials and service account files out of the site. Rules are published separately from the Pages workflow.
+For your own deployment, create a Firebase web app and enable Email/Password and [Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) in Authentication. Set the app name and support email. Add your site's hostname under **Authentication → Settings → Authorized domains**. Replace the public web configuration in `web/cloud.js` with your project's identifiers and update the `frame-src` origin in `web/index.html` to match your Firebase auth domain.
+
+Create a Firestore database in production mode and publish [the access rules](firestore.rules) in the Firestore console. Keep private credentials and service account files out of the site. Rules are published separately from the Pages workflow.
 
 To preview the build locally, run these commands and open [the web app](http://127.0.0.1:8514/). Sign-in connects to the configured project, so use a separate project for testing.
 
