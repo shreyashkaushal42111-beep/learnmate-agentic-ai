@@ -1,5 +1,5 @@
 // Text-based PDF using the standard Helvetica fonts. Only the public curriculum
-// and completion markers are exported. Personal notes never leave the browser.
+// and completion markers are exported. Personal notes are excluded from the PDF.
 export function planPDF(plan, rows) {
   const plain = value => String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
     .replace(/[–—]/g,"-").replace(/[’‘]/g,"'").replace(/[^\x20-\x7e]/g,"");

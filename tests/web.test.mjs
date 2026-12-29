@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {answer, lessons, complete, review, revise, adjustment} from "../_site/study.js";
 import {planPDF} from "../_site/pdf.js";
+import {readPlan,changes,guestCandidates,syncQueue} from "../_site/sync.js";
 
 const site = new URL("../_site/",import.meta.url);
 const catalog=JSON.parse(fs.readFileSync(new URL("catalog.json",site)));
@@ -11,7 +12,7 @@ const create=(subject,level,project)=>({
 });
 
 test("Only the browser app and public data are published",()=>{
-  assert.deepEqual(fs.readdirSync(site).sort(),["app.css","app.js","book.svg","catalog.json","index.html","logo.svg","pdf.js","study.js"]);
+  assert.deepEqual(fs.readdirSync(site).sort(),["account.js","app.css","app.js","book.svg","catalog.json","cloud.js","index.html","logo.svg","pdf.js","study.js","sync.js"]);
   assert.equal(Object.keys(catalog.lessons).length,140);
   assert.deepEqual(catalog.times["30"],[10,15,5]);
 });
@@ -67,4 +68,83 @@ test("Ask about a lesson, apply feedback only to remaining weeks and resume",()=
   assert.ok(plan.tasks[2].includes(rows[1].practice));
   assert.equal(plan.history.length,1);
   assert.deepEqual(lessons(catalog,JSON.parse(JSON.stringify(plan))),rows);
+});
+
+const sample=()=>({...create("Frontend Development","beginner","Personal portfolio website"),id:crypto.randomUUID()});
+test("All signed-in plans round-trip, including note text, review dates and tasks",()=>{
+  for(const [subject,domain] of Object.entries(catalog.subjects)){
+    for(const [level,paths] of Object.entries(domain.paths)){
+      for(const project of Object.keys(paths)){
+        const p={...create(subject,level,project),id:crypto.randomUUID()};
+        const rows=lessons(catalog,p);
+        p.notes[rows[0].id]="Notes — हिन्दी & <example>";
+        complete(p,rows[0].id,true);
+        revise(catalog,p,rows,"practice");
+        assert.deepEqual(readPlan(catalog,{...p,updatedAt:42}),p);
+      }
+    }
+  }
+});
+
+test("Guest import is selective and never duplicates a synced ID",()=>{
+  const p=sample(),q=sample();
+  assert.deepEqual(guestCandidates(catalog,[p,q,q],[{...p,minutes:60}]),[q]);
+  for(const bad of [{id:"other/id"},{minutes:"30"},{notes:{notALesson:"text"}},{level:"constructor"},
+    {tasks:{1:false}},{history:[{date:"2026-01-01",mode:"challenge",count:"<b>"}]}]){
+    assert.equal(readPlan(catalog,{...p,...bad}),null);
+  }
+});
+
+test("Per-topic updates preserve other fields, including names containing dots",()=>{
+  const previous=sample(),id="2:Next.js";
+  previous.done[id]={stage:0,due:"2026-01-02"};
+  const next=structuredClone(previous);
+  next.done[id]={due:"2026-01-02",stage:0};
+  assert.deepEqual(changes(previous,next),[]);
+  delete next.done[id];
+  next.notes[id]="Practice";
+  assert.deepEqual(changes(previous,next),[[["done",id],undefined],[["notes",id],"Practice"]]);
+  assert.deepEqual(changes(next,structuredClone(next)),[]);
+});
+
+test("Edits made while a write is pending are sent after it, and stale events are ignored",async()=>{
+  const p=sample(),writes=[],renders=[];
+  let resume;
+  const gate=new Promise(resolve=>{resume=resolve});
+  const q=syncQueue({status:()=>{},display:data=>renders.push(data),write:async(item,ops)=>{
+    writes.push(ops);await gate;
+  }});
+  q.receive([p]);
+  p.minutes=45;
+  q.save(p);
+  p.minutes=60;
+  q.save(p);
+  q.receive([{...p,minutes:45}]);
+  resume();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(writes,[[[["minutes"],45]],[[["minutes"],60]]]);
+  assert.equal(renders.length,1);
+  assert.ok(!q.busy());
+  q.close();
+  q.receive([sample()]);
+  assert.equal(renders.length,1);
+});
+
+test("An interrupted save can retry and a signed-out queue cannot send data",async()=>{
+  const states=[],sent=[];
+  const p=sample();
+  const q=syncQueue({status:s=>states.push(s),display:()=>{},write:async(item,ops)=>{
+    sent.push([item.id,ops]);
+    if(sent.length===1)throw new Error("Disconnected");
+  }});
+  q.save(p,true);
+  await q.flush();
+  assert.equal(states.at(-1),"failed");
+  assert.ok(q.busy());
+  await q.flush();
+  assert.equal(states.at(-1),"ready");
+  assert.deepEqual(sent,[[p.id,null],[p.id,null]]);
+  q.close();
+  q.save(sample());
+  assert.equal(sent.length,2);
 });

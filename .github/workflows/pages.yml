@@ -32,7 +32,7 @@ jobs:
       - name: Build and test the public site
         run: |
           python build_site.py
-          node --check _site/app.js
+          for file in _site/*.js; do node --check "$file"; done
           node --test tests/web.test.mjs
       - uses: actions/upload-pages-artifact@v4
         with:

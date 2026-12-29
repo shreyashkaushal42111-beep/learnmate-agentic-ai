@@ -41,10 +41,11 @@ def catalog():
 
 def build(target):
     target.mkdir(parents=True, exist_ok=True)
-    safe = {"index.html", "app.css", "app.js", "study.js", "pdf.js", "book.svg", "logo.svg", "catalog.json"}
+    client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js")
+    safe = {*client, "book.svg", "logo.svg", "catalog.json"}
     if any(f.name not in safe or f.is_symlink() for f in target.iterdir()):
         raise ValueError("Use an empty directory for the site build")
-    for name in ("index.html", "app.css", "app.js", "study.js", "pdf.js"):
+    for name in client:
         shutil.copyfile(ROOT / "web" / name, target / name)
     for name in ("book.svg", "logo.svg"):
         shutil.copyfile(ROOT / name, target / name)

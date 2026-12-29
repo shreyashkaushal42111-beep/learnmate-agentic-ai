@@ -1,4 +1,4 @@
-// Run time state belongs to this browser. All learning content comes from the course export.
+// Learning content comes from the course export. Save state separately for each learner.
 export const title = topic => topic.split(":")[0].trim();
 
 export function lessons(catalog, plan) {
@@ -35,6 +35,7 @@ export function revise(catalog, plan, rows, mode) {
     changed.add(row.week);
   }
   if (changed.size) plan.history.unshift({date:dateKey(), mode, count:changed.size});
+  plan.history=plan.history.slice(0,100);
   return changed.size;
 }
 

@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/plans/{planId} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function valid(p) {
+        return planId.matches('[a-f0-9-]{36}') && p.id == planId
+          && p.keys().hasOnly(['id','name','subject','level','project','minutes','done','tasks','notes','history','updatedAt'])
+          && p.name is string && p.name.size() <= 50
+          && p.subject is string && p.subject.size() <= 80
+          && p.level in ['beginner','intermediate','advanced']
+          && p.project is string && p.project.size() <= 200
+          && p.minutes in [15,30,45,60]
+          && p.done is map && p.done.size() <= 140
+          && p.tasks is map && p.tasks.size() <= 8
+          && p.notes is map && p.notes.size() <= 140
+          && p.history is list && p.history.size() <= 100
+          && p.updatedAt == request.time;
+      }
+      allow read, delete: if owner();
+      allow create: if owner() && valid(request.resource.data);
+      allow update: if owner() && valid(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['minutes','done','tasks','notes','history','updatedAt']);
+    }
+  }
+}

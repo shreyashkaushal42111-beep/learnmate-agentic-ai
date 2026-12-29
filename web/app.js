@@ -1,5 +1,7 @@
 import {lessons,title,complete,review,revise,adjustment,answer,dateKey} from "./study.js";
 import {planPDF} from "./pdf.js";
+import {accounts} from "./account.js";
+import {changes, readPlan} from "./sync.js";
 
 const $=s=>document.querySelector(s);
 const app=$("#app"), dialog=$("#library"), key="learnmate.study.v1";
@@ -10,13 +12,17 @@ const button=(event,label,cls="",attrs="")=>'<button type="button" data-act="'+e
 const labels={practice:"More hands-on projects",simpler:"Simpler steps",challenge:"A harder challenge"};
 const pages=["Today","Plan","Review","Coach"];
 let catalog, plan, rows, view="Today", focus, revealed=false, undo, messages=[], pending="", feedback="";
-let store={plans:[],active:null};
+let store={plans:[],active:null},account;
 const draft={subject:"",level:"beginner",minutes:30,project:"",name:"",answers:[]};
 
 function storageWarning() {
   $("#storage").textContent="Storage unavailable. Download a PDF before leaving this page.";
 }
-function save() {
+function save(delay=false) {
+  if(account?.signedIn()){
+    account.save(plan,delay);
+    return;
+  }
   try { localStorage.setItem(key,JSON.stringify(store)); }
   catch { storageWarning(); }
 }
@@ -100,7 +106,7 @@ function today() {
       ${recall(row)}<p class="muted">Take ${check} min to explain the answer in your own words.</p>
       ${card?button("next","Back to my next topic"):button("finish","✓ Finish topic","primary")}</section>
       <details class="card"><summary>My notes</summary><textarea id="note" maxlength="4000" aria-label="Lesson notes" placeholder="Write an example or a question…">${safe(plan.notes[row.id])}</textarea>
-      <p class="muted">Notes save automatically in this browser.</p></details>`}
+      <p class="muted">${account?.signedIn()?"Notes sync with your account.":"Notes save automatically in this browser."}</p></details>`}
     </div><aside class="card stack"><div><small>Project milestone</small><h3>${safe(plan.project)}</h3></div>
       <div><small>Week ${row.week}</small>${safe(plan.tasks[row.week]||row.task)}</div>
       ${button("coach","Ask the coach")}${reviews?button("reviews","Review due · "+reviews):""}
@@ -158,7 +164,7 @@ function draw(){
     ${feedback?'<p role="status" class="tint">'+safe(feedback)+'</p>':""}
     ${({Today:today,Plan:planView,Review:reviewView,Coach:coachView})[view]()}`;
   feedback="";
-  if($("#note")) $("#note").oninput=e=>{plan.notes[active().id]=e.target.value;save()};
+  if($("#note")) $("#note").oninput=e=>{plan.notes[active().id]=e.target.value;save(true)};
   if($("#minutes")) $("#minutes").onchange=e=>{plan.minutes=Number(e.target.value);save();draw()};
   if($("#search")) $("#search").oninput=e=>{
     const query=e.target.value.trim().toLowerCase();
@@ -186,7 +192,7 @@ function ask(value){
 
 $("#plans").onclick=()=>{
   dialog.innerHTML=`<div class="stack"><div class="between"><h2 id="library-title">My plans</h2>${button("close","Close","minor")}</div>
-    ${store.plans.map((item,i)=>button("open",item.name+" · "+item.subject+" · "+cap(item.level)+" · "+item.id.slice(0,6),"saved",'data-i="'+i+'"')).join("")}
+    ${store.plans.map(item=>button("open",item.name+" · "+item.project+" · "+cap(item.level)+" · "+item.id.slice(0,6),"saved",'data-id="'+safe(item.id)+'"')).join("")}
     ${button("new","Create another plan","primary")}</div>`;
   dialog.showModal();
 };
@@ -210,7 +216,7 @@ document.addEventListener("click",e=>{
   if(!b)return;
   const action=b.dataset.act, i=Number(b.dataset.i);
   if(action==="close"){dialog.close();return;}
-  if(action==="open"||action==="new"){open(action==="open"?store.plans[i].id:null);save();window.scrollTo(0,0);return;}
+  if(action==="open"||action==="new"){open(action==="open"?b.dataset.id:null);save();window.scrollTo(0,0);return;}
   if(!plan){
     if(action==="time")draft.minutes=i;
     if(action==="assess")draft.answers.push(i);
@@ -251,16 +257,66 @@ document.addEventListener("click",e=>{
   if(["study","next","finish","undo","coach","reviews"].includes(action))window.scrollTo(0,0);
 });
 
+function guest(){
+  try {
+    const previous=JSON.parse(localStorage.getItem(key));
+    if(Array.isArray(previous?.plans))return {
+      plans:previous.plans.map(p=>readPlan(catalog,p)).filter(Boolean),
+      active:previous.active
+    };
+  } catch {storageWarning();}
+  return {plans:[],active:null};
+}
+
+function resetWorkspace(signedIn){
+  dialog.close();
+  dialog.replaceChildren();
+  Object.assign(draft,{subject:Object.keys(catalog.subjects)[0],level:"beginner",minutes:30,project:"",name:"",answers:[]});
+  store=signedIn?{plans:[],active:null}:guest();
+  if(!signedIn){open(store.active);return;}
+  plan=null;rows=[];messages=[];undo=null;focus=null;pending="";feedback="";
+  $("#plans").hidden=true;
+  app.innerHTML="<h1>Your study space</h1><p>Waiting for your account data…</p>";
+}
+
+function displayPlans(items,first){
+  const hadPlans=store.plans.length>0;
+  store.plans=items;
+  $("#plans").hidden=!items.length;
+  if(first || (!hadPlans && items.length) || (plan && !items.some(p=>p.id===plan.id))){
+    open(items[0]?.id);
+    return;
+  }
+  if(dialog.open)$("#plans").click();
+  if(!plan)return;
+  const previous=plan;
+  const editing=$("#note") && $("#note").closest("details").open;
+  const oldTopic=active().id;
+  plan=items.find(p=>p.id===previous.id);
+  if(!changes(previous,plan).length)return;
+  // Keep a learner on the same lesson while a second device marks it complete.
+  if(editing)focus=oldTopic;
+  const input=document.activeElement;
+  const caret=input.selectionStart;
+  const question=$("#ask input")?.value;
+  const filter=$("#search")?.value;
+  revealed=false;undo=null;
+  draw();
+  if(editing && $("#note"))$("#note").closest("details").open=true;
+  if(question && $("#ask input"))$("#ask input").value=question;
+  if(filter && $("#search")){$("#search").value=filter;$("#search").dispatchEvent(new Event("input"));}
+  if(caret!=null && !input.isConnected){
+    const replacement=$("#note") || $("#ask input") || $("#search");
+    replacement?.focus({preventScroll:true});
+    replacement?.setSelectionRange(caret,caret);
+  }
+}
+
 async function start(){
   const response=await fetch("./catalog.json");
   if(!response.ok)throw new Error("Could not load the study library.");
   catalog=await response.json();
-  draft.subject=Object.keys(catalog.subjects)[0];
-  try {
-    const previous=JSON.parse(localStorage.getItem(key));
-    if(Array.isArray(previous?.plans)) store=previous;
-  } catch {storageWarning();}
-  try {open(store.active);}
-  catch {open(null);storageWarning();}
+  resetWorkspace(false);
+  account=accounts({catalog,guest,reset:resetWorkspace,display:displayPlans,escape:safe});
 }
 start().catch(()=>{app.innerHTML='<h1>Could not load lessons</h1><p>Please check your connection and <a href="./">try again</a>.</p>'});

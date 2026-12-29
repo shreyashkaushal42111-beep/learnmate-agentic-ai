@@ -85,6 +85,27 @@ textarea{min-height:120px;resize:vertical}
 .prompts{flex-wrap:wrap;gap:7px}
 #ask{margin:0}
 .adjust,[role=status].tint{margin:15px 0}
+.user-actions,#syncbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.user-actions{justify-content:flex-end}
+#syncbar{justify-content:flex-end;margin:-12px 0 16px;font-size:14px;font-weight:600;color:var(--green)}
+#sync:before{content:"";display:inline-block;vertical-align:middle;width:7px;height:7px;margin-right:7px;background:currentColor;border-radius:50%}
+#sync[data-state="offline"],#sync[data-state="saving"]{color:#805811}
+#identity{width:min(450px,94%)}
+#identity b,.issue,#identity .issue,#sync[data-state="failed"],#sync[data-state="partial"],#sync[data-state="unavailable"]{color:#ab2536}
+.issue{display:block;font-size:14px;font-weight:500}
+.issue:not(:empty){margin-top:5px}
+input[aria-invalid=true]{border-color:#ab2536}
+#choices label{display:flex;gap:10px;align-items:center;overflow-wrap:anywhere}
+#choices input{margin:0;width:18px;min-height:18px;flex:none}
+button:disabled{cursor:wait;opacity:.6}
+header{flex-wrap:wrap}
+@media(max-width:550px){
+ .user-actions{gap:6px}
+ body:not(.signed-in) header:has(#plans:not([hidden])) .user-actions{width:100%}
+ body:not(.signed-in) .user-actions #plans{margin-right:auto}
+ .user-actions button,#plans{padding:8px 10px;font-size:13px;min-height:40px}
+ #syncbar{margin:0 0 12px;justify-content:flex-start}
+}
 dialog{width:min(500px,92%);color:inherit}
 dialog::backdrop{background:#0927258c}
 @media(max-width:760px){
@@ -97,7 +118,7 @@ dialog::backdrop{background:#0927258c}
  header{margin-bottom:15px}
  h2{font-size:23px}
  .between{gap:7px}
- #plans{padding-inline:12px}
+ #plans{padding-inline:10px}
  nav.choices{gap:4px;margin:13px 0}
  .choices button{padding-inline:3px;font-size:13px}
  footer{font-size:12px}
