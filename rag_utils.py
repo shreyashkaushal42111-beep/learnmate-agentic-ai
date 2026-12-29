@@ -7,13 +7,12 @@ persistent ChromaDB collection, and exposes a retrieval function used by
 the agent to ground roadmap generation in real course content.
 """
 
+from __future__ import annotations
+
 import json
 import os
 from typing import Optional
 
-import chromadb
-from chromadb.config import Settings
-from sentence_transformers import SentenceTransformer
 
 
 # ---------------------------------------------------------------------------
@@ -22,7 +21,7 @@ from sentence_transformers import SentenceTransformer
 
 COURSES_PATH = os.path.join(os.path.dirname(__file__), "data", "courses.json")
 CHROMA_PERSIST_DIR = os.path.join(os.path.dirname(__file__), "chroma_db")
-COLLECTION_NAME = "learnmate_courses"
+COLLECTION_NAME = "learnmate_courses_v2"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"   # small, fast, runs locally
 
 _client: Optional[chromadb.PersistentClient] = None
@@ -37,6 +36,8 @@ _embedder: Optional[SentenceTransformer] = None
 def _get_embedder() -> SentenceTransformer:
     global _embedder
     if _embedder is None:
+        from sentence_transformers import SentenceTransformer
+
         _embedder = SentenceTransformer(EMBEDDING_MODEL)
     return _embedder
 
@@ -44,6 +45,9 @@ def _get_embedder() -> SentenceTransformer:
 def _get_client() -> chromadb.PersistentClient:
     global _client
     if _client is None:
+        import chromadb
+        from chromadb.config import Settings
+
         os.makedirs(CHROMA_PERSIST_DIR, exist_ok=True)
         _client = chromadb.PersistentClient(
             path=CHROMA_PERSIST_DIR,
@@ -114,7 +118,7 @@ def build_index(force_rebuild: bool = False) -> None:
     """
     Build (or rebuild) the ChromaDB vector index from courses.json.
 
-    Called once on startup; subsequent calls are no-ops unless
+    Built on first semantic retrieval. Subsequent calls are no-ops unless
     force_rebuild=True.
     """
     collection = _get_collection()
@@ -208,10 +212,20 @@ def retrieve_topics(
     return topics
 
 
+def split_topics(topics: list[str], count: int = 8) -> list[list[str]]:
+    """Balanced groups keep the original sequence and include every topic."""
+    if count <= 0:
+        raise ValueError("Choose a positive number of weeks.")
+    n = len(topics)
+    count = min(count, n)
+    return [topics[i*n//count:(i+1)*n//count] for i in range(count)]
+
+
 def retrieve_topics_for_roadmap(
     domain: str,
     level: str,
     num_weeks: int = 8,
+    query: str = "",
 ) -> dict:
     """
     Return a structured dict of topics chunked into weekly groups,
@@ -227,7 +241,7 @@ def retrieve_topics_for_roadmap(
         "project_suggestions": [str]   # project hints from metadata
     }
     """
-    results = retrieve_topics(domain, level, top_k=50)
+    results = retrieve_topics(domain, level, query=query, top_k=50)
 
     topics = [r["topic"] for r in results]
     project_hints_raw = set()
@@ -238,18 +252,13 @@ def retrieve_topics_for_roadmap(
                 project_hints_raw.add(hint)
 
     # Distribute topics evenly across weeks
-    topics_per_week = max(1, len(topics) // num_weeks)
-    weekly_chunks = [
-        topics[i : i + topics_per_week]
-        for i in range(0, len(topics), topics_per_week)
-    ]
-
+    weekly_chunks = split_topics(topics, num_weeks)
     return {
         "domain": domain,
         "level": level,
         "topics": topics,
         "weekly_chunks": weekly_chunks[:num_weeks],
-        "project_suggestions": list(project_hints_raw),
+        "project_suggestions": sorted(project_hints_raw),
     }
 
 

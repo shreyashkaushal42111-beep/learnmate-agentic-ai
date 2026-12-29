@@ -1,0 +1,842 @@
+{
+  "HTML5 Fundamentals": {
+    "intro": "Semantic HTML describes the purpose of each part of a page. A heading names a section and a link takes you somewhere.",
+    "practice": "Build a small profile page with a heading, a main section and a contact link. Try navigating with Tab.",
+    "question": "Should a control that opens a dialog be a link or a button? Why?",
+    "answer": "Use a button for an action. A link is for navigating to a destination."
+  },
+  "CSS3 Basics": {
+    "intro": "Every element occupies a box. Padding adds space inside its border and margin separates it from neighbours.",
+    "practice": "Style a profile card with a border, padding and margin. Change one value at a time.",
+    "question": "Why can a 300 px card with 20 px padding on both sides be 340 px wide?",
+    "answer": "With content-box the width covers only the content. Border-box includes padding and borders."
+  },
+  "Responsive Design": {
+    "intro": "Responsive layouts adapt to the available space. Grid can rearrange cards without changing their reading order.",
+    "practice": "Make two cards sit side by side on a wide screen and stack on a narrow one. Try a very long title.",
+    "question": "What makes a breakpoint useful?",
+    "answer": "Put it where the content starts to crowd or break, then check the layout on both sides."
+  },
+  "JavaScript Basics": {
+    "intro": "Functions turn inputs into outputs. A conditional chooses which expression to evaluate.",
+    "practice": "Write a function that returns a free delivery message for orders of 500 or more. Try 499, 500 and 501.",
+    "question": "Why test exactly 500?",
+    "answer": "It distinguishes greater than from greater than or equal to."
+  },
+  "DOM Manipulation": {
+    "intro": "A DOM event connects a user action to a change on the page.",
+    "practice": "Build a counter with a button and a visible number. Update the number using textContent.",
+    "question": "What happens if you register the same logic twice with two different click listeners?",
+    "answer": "Both listeners run on one click, so a counter may increase twice."
+  },
+  "Introduction to Git and GitHub": {
+    "intro": "A commit is a named snapshot of staged changes. A branch lets you work independently.",
+    "practice": "In a practice folder, commit a first page, then change its heading on a new branch. Compare the revisions.",
+    "question": "What is the difference between committing and pushing?",
+    "answer": "A commit records a local snapshot. Pushing sends commits to a remote repository."
+  },
+  "Debugging with Browser DevTools": {
+    "intro": "Browser developer tools show the styles that actually apply to an element.",
+    "practice": "Inspect a heading. Change its size in the Styles panel, reload, then apply the change in the CSS file.",
+    "question": "Why did the first change disappear?",
+    "answer": "The temporary edit changed the loaded page. Reloading reads the source files again."
+  },
+  "Building static HTML/CSS pages": {
+    "intro": "A static page can still be useful and interactive through navigation, forms and native controls.",
+    "practice": "Build a landing page with a clear headline, a work sample and one main action. Check it on a phone.",
+    "question": "How would you check whether the page communicates its purpose?",
+    "answer": "Ask a new visitor what the page offers and what they would do next, without giving hints."
+  },
+  "ES6+ JavaScript": {
+    "intro": "Array transformations let you derive a view without editing the source list.",
+    "practice": "Filter a list of products by availability and map the result to display names.",
+    "question": "How do filter and map differ?",
+    "answer": "Filter keeps matching items. Map transforms each item into a new value."
+  },
+  "Fetch API and REST": {
+    "intro": "An HTTP request can finish successfully at the network level while the server reports a problem.",
+    "practice": "Write a data loader with visible loading, empty and error states. Test it with local sample responses.",
+    "question": "Why check response.ok before rendering the result?",
+    "answer": "Fetch can resolve for HTTP error responses such as 404. Check the status before using the data."
+  },
+  "React.js Fundamentals": {
+    "intro": "Components describe a view using inputs called props and changing data called state.",
+    "practice": "Render three product cards from an array. Add a favourite toggle to each card.",
+    "question": "Why use a product ID as the key when the list can be sorted?",
+    "answer": "A stable key lets React keep component state attached to the right product."
+  },
+  "React Router": {
+    "intro": "A route links an address to the screen a visitor expects to see.",
+    "practice": "Add list and detail routes. Open a detail URL directly in a fresh tab.",
+    "question": "Where should a shareable search filter live?",
+    "answer": "Put it in the URL so reloading or sharing reproduces the same view."
+  },
+  "State Management with Context API and Redux Toolkit": {
+    "intro": "Shared state belongs near the components that depend on it. Local input state often belongs inside the form.",
+    "practice": "Sketch where to store cart items, product filters and a temporary input value.",
+    "question": "Why derive the cart count from the cart items?",
+    "answer": "It avoids keeping two values in sync when items change."
+  },
+  "CSS Preprocessors": {
+    "intro": "A preprocessor turns variables and reusable rules into CSS before the browser loads it.",
+    "practice": "Define a spacing scale and reuse it across two components. Inspect the compiled CSS.",
+    "question": "When is a CSS custom property a better fit than a build-time variable?",
+    "answer": "Use it for a value that should change in the browser, such as a theme colour."
+  },
+  "Component Libraries": {
+    "intro": "A component library makes interaction patterns reusable across screens.",
+    "practice": "Build a compact form with shared button and input components. Check focus and error states.",
+    "question": "What should a reusable input expose besides a value?",
+    "answer": "A label, change handler, accessible error text and a way to indicate disabled or required state."
+  },
+  "Testing with Jest and React Testing Library": {
+    "intro": "A useful UI test follows a user action and checks the visible outcome.",
+    "practice": "Write a test that adds an item to a basket and checks the displayed count.",
+    "question": "Why locate a button by role and accessible name?",
+    "answer": "That tests the interface a user encounters and survives many internal refactors."
+  },
+  "Webpack and Vite": {
+    "intro": "Build tools process modules and assets for development and production.",
+    "practice": "Build a sample app, inspect the output folder and compare it with the source tree.",
+    "question": "Why can an app work locally but lose images on a nested deployment path?",
+    "answer": "Absolute asset URLs may assume the site root. Check the configured base path and output URLs."
+  },
+  "TypeScript basics for React projects": {
+    "intro": "Types describe the data a component expects before you run the app.",
+    "practice": "Define product props with an optional discount. Handle zero discount and a missing discount separately.",
+    "question": "Does a TypeScript interface validate JSON at runtime?",
+    "answer": "No. Check untrusted values at runtime before treating them as the declared type."
+  },
+  "Advanced React Patterns": {
+    "intro": "A custom hook can share stateful behaviour without dictating how it looks.",
+    "practice": "Extract the selection logic from two lists into a hook. Keep the layouts independent.",
+    "question": "Do two calls to the same hook automatically share state?",
+    "answer": "Each call has its own state unless both read the same external source."
+  },
+  "Performance Optimization": {
+    "intro": "Rendering cost, network cost and layout changes need different fixes.",
+    "practice": "Record a page load, identify the slowest visible element, change one thing and repeat.",
+    "question": "Why measure before adding memoization?",
+    "answer": "It helps isolate the bottleneck. Memoization adds work and may leave the real delay unchanged."
+  },
+  "Next.js": {
+    "intro": "Server rendering can deliver content while interactive controls run in the browser.",
+    "practice": "Draw the boundary between a product description and its interactive quantity control.",
+    "question": "Which part needs client-side state?",
+    "answer": "The quantity control needs event handling and state. The description can be rendered on the server."
+  },
+  "Micro-frontend Architecture and Module Federation": {
+    "intro": "Separately delivered UI modules need clear ownership and stable boundaries.",
+    "practice": "Specify the contract between a shop shell and its cart, including a fallback if the cart fails.",
+    "question": "What should happen if a remote component cannot load?",
+    "answer": "Keep the rest of the page usable, offer a recovery path and record the failure."
+  },
+  "GraphQL with Apollo Client": {
+    "intro": "A normalized client cache can reuse one entity across several views.",
+    "practice": "Sketch how a renamed product should update both a detail view and a list.",
+    "question": "Why request stable entity identifiers?",
+    "answer": "The cache needs a consistent identity to reconcile separate responses about the same object."
+  },
+  "Web Accessibility (WCAG 2.1)": {
+    "intro": "A page should work with keyboard controls and expose a clear reading order.",
+    "practice": "Complete your main flow using only the keyboard. Record missing focus cues or unreachable controls.",
+    "question": "What should happen to focus when a dialog closes?",
+    "answer": "Usually return it to the control that opened the dialog, or the next logical step if that control is gone."
+  },
+  "Progressive Web Apps (PWA)": {
+    "intro": "An offline experience needs a deliberate rule for stale data.",
+    "practice": "Choose a caching policy for an app shell and another for changing content. Sketch the offline state.",
+    "question": "Why show a last updated time on cached content?",
+    "answer": "People need to judge whether the saved information is still usable."
+  },
+  "CI/CD Pipelines for Frontend": {
+    "intro": "A release pipeline should promote a tested build through predictable checks.",
+    "practice": "Diagram linting, tests, build, preview and release. Add a recovery step for a failed check.",
+    "question": "Why promote the same artifact you tested?",
+    "answer": "Rebuilding can change dependencies or output and introduce untested differences."
+  },
+  "Advanced TypeScript": {
+    "intro": "A discriminated union lets each UI state expose only its valid fields.",
+    "practice": "Model loading, success and error states with a status field and render each case.",
+    "question": "How do you catch an unhandled new state at compile time?",
+    "answer": "Use an exhaustive switch with a never check on the remaining case."
+  },
+  "WebSockets and Real-Time UI with Socket.io": {
+    "intro": "Real-time connections can drop and messages can arrive late.",
+    "practice": "Design a reconnect flow with a last-seen event ID and a visible connection state.",
+    "question": "How can a client avoid showing duplicate events after reconnecting?",
+    "answer": "Give each event a stable ID and reconcile replayed events with the ones already displayed."
+  },
+  "Introduction to Cybersecurity": {
+    "intro": "Confidentiality, integrity and availability describe different ways information can be harmed.",
+    "practice": "List three things that could go wrong with a class attendance record and label each one.",
+    "question": "Which property suffers if records are correct but unavailable during class?",
+    "answer": "Availability. Authorized people need access when the records are useful."
+  },
+  "Networking Fundamentals": {
+    "intro": "DNS helps a browser find the address for a name. HTTPS protects the connection to the site.",
+    "practice": "Draw the path from entering a site name to receiving a page. Label name lookup and secure transport.",
+    "question": "Does a secure connection prove a store is honest?",
+    "answer": "No. It protects the connection to that domain. The business still needs independent verification."
+  },
+  "Operating System Basics": {
+    "intro": "Permissions decide which accounts can read or change a resource.",
+    "practice": "Create a paper permissions table for a teacher, student and parent viewing a report.",
+    "question": "Who needs permission to change the grades?",
+    "answer": "Only the people responsible for grading should have write access."
+  },
+  "Security Principles": {
+    "intro": "Least privilege means matching permissions to a person's actual job.",
+    "practice": "Review a fictional club's list of editors. Decide who only needs to read the newsletter.",
+    "question": "When should temporary permissions expire?",
+    "answer": "When the task ends. Set an expiry and assign someone to review exceptions."
+  },
+  "Password Security": {
+    "intro": "An additional authentication factor can protect an account when its password is exposed.",
+    "practice": "Draft a personal checklist for enabling a passkey or a second factor and storing recovery codes privately.",
+    "question": "Why does using two passwords count as a single type of factor?",
+    "answer": "Both are things you know. A security key adds proof of something you possess."
+  },
+  "Common Threats": {
+    "intro": "Urgency and requests for unusual payments are reasons to pause and verify independently.",
+    "practice": "Write a short checklist for evaluating an unexpected invoice message.",
+    "question": "How should you verify an urgent payment request?",
+    "answer": "Contact the sender through a known channel obtained independently of the message."
+  },
+  "Introduction to Cryptography": {
+    "intro": "Encryption helps protect information in transit or storage. Access permissions still matter.",
+    "practice": "Draw a diagram of a file being sent and stored. Label who should be allowed to open it.",
+    "question": "Why are access controls still needed for an encrypted file service?",
+    "answer": "The service may decrypt files for authorized users. It must still decide who is authorized."
+  },
+  "Security Best Practices for everyday users": {
+    "intro": "Updates, backups and account recovery cover different everyday risks.",
+    "practice": "Draft a schedule for device updates and backup checks. Include a recovery contact.",
+    "question": "How can you tell whether a backup is useful?",
+    "answer": "Restore a sample into a separate location and check that it opens correctly."
+  },
+  "Network Security": {
+    "intro": "Separating network zones makes intended communication easier to review.",
+    "practice": "Draw separate staff and guest zones and document the business reason for any permitted connection.",
+    "question": "Why separate guest devices from staff resources?",
+    "answer": "Guests need internet access but generally have no reason to reach internal services."
+  },
+  "Web Application Security": {
+    "intro": "Authentication establishes identity. Authorization determines which actions an identity may take.",
+    "practice": "Create an access matrix for readers and editors of a fictional blog.",
+    "question": "Why must the server enforce editing permissions?",
+    "answer": "A hidden control changes the presentation. The server is responsible for checking each requested operation."
+  },
+  "Security Reviews": {
+    "intro": "A risk assessment weighs impact and likelihood alongside existing safeguards.",
+    "practice": "Rank three fictional data handling risks and record an owner for each.",
+    "question": "What makes a risk decision auditable?",
+    "answer": "Keep the rationale, evidence, owner, review date and agreed next action together."
+  },
+  "Incident Communications": {
+    "intro": "Incident updates should separate observations from assumptions.",
+    "practice": "Write a handover for a service interruption with impact, owner and next update time.",
+    "question": "How should an uncertain cause be communicated?",
+    "answer": "Mark it as under investigation and state what is known and when the next update is due."
+  },
+  "Security Information and Event Management (SIEM)": {
+    "intro": "A central event log gives teams a shared timeline.",
+    "practice": "Normalize three invented sign-in records to the same timestamp format and compare the sequence.",
+    "question": "Why record the original time zone?",
+    "answer": "It helps reconstruct events accurately across systems and investigate conversion errors."
+  },
+  "Incident Response": {
+    "intro": "A response plan assigns roles before a disruption occurs.",
+    "practice": "Run a tabletop exercise for a lost work laptop. Record who coordinates recovery and communication.",
+    "question": "What belongs in a post-incident review?",
+    "answer": "A factual timeline, impact, effective actions and follow-up tasks with owners."
+  },
+  "Digital Forensics": {
+    "intro": "Evidence handling requires a clear history of custody and access.",
+    "practice": "Make a sample evidence register for an invented support case with dates, owners and transfers.",
+    "question": "Why keep an untouched original?",
+    "answer": "It provides a reference for checking later work and preserves the original record."
+  },
+  "Cloud Security Fundamentals": {
+    "intro": "Service providers and customers divide responsibilities differently across services.",
+    "practice": "Map backup, identity and infrastructure responsibilities for a hypothetical hosted application.",
+    "question": "Why check the service agreement before assigning responsibilities?",
+    "answer": "The boundary depends on the managed features and commitments of the particular service."
+  },
+  "Patch Management": {
+    "intro": "Patch management starts with knowing which assets exist and who owns them.",
+    "practice": "Plan a staged update with a pilot group, acceptance checks and recovery criteria.",
+    "question": "What should stop a rollout?",
+    "answer": "A failed health check or unacceptable user impact should pause wider deployment."
+  },
+  "Python for Security Reporting": {
+    "intro": "A useful report distinguishes unique events from duplicate records.",
+    "practice": "Group invented event rows by category in Python and count missing fields separately.",
+    "question": "Why show rejected row counts?",
+    "answer": "They reveal gaps in the input that could make the summary misleading."
+  },
+  "Identity Governance": {
+    "intro": "Access reviews connect accounts to active roles and accountable owners.",
+    "practice": "Create a joiner, mover and leaver checklist with approvers for a fictional team.",
+    "question": "What is easy to miss when someone changes roles?",
+    "answer": "Access inherited from their previous position may no longer be needed."
+  },
+  "Detection Engineering": {
+    "intro": "Alert quality depends on what gets reviewed as well as what gets reported.",
+    "practice": "Label ten fictional alerts as actionable or benign and calculate the share that needed attention.",
+    "question": "Can high alert precision prove that coverage is complete?",
+    "answer": "No. It says nothing about relevant events that generated no alert."
+  },
+  "Endpoint Protection": {
+    "intro": "Endpoint coverage starts with a reliable inventory of devices.",
+    "practice": "Compare two fictional device lists and flag devices whose last check-in is overdue.",
+    "question": "Why separate missing data from a healthy status?",
+    "answer": "A silent device gives no current evidence about its condition."
+  },
+  "Secure Software Design": {
+    "intro": "A trust boundary is a place where assumptions about identity or input change.",
+    "practice": "Draw the boundaries in a document sharing workflow and annotate each permission check.",
+    "question": "What is a safe default for a newly uploaded private document?",
+    "answer": "Restrict access to its owner until an explicit sharing decision is made."
+  },
+  "Threat Intelligence": {
+    "intro": "Intelligence reports vary in freshness, evidence and relevance.",
+    "practice": "Compare two hypothetical advisories by publication date, confidence and applicability.",
+    "question": "Why can a reliable report have low local relevance?",
+    "answer": "The affected technology or operating context may be absent from the organization."
+  },
+  "Responsible Disclosure": {
+    "intro": "A responsible reporting process gives people a private contact and an expected response time.",
+    "practice": "Draft an intake acknowledgement and assign ownership of follow-up updates.",
+    "question": "What should an acknowledgement avoid promising?",
+    "answer": "Avoid unverified impact statements or a fix date before assessment."
+  },
+  "Secure DevOps (DevSecOps)": {
+    "intro": "Release controls can check dependencies and record approvals alongside builds.",
+    "practice": "Sketch a release gate with a dependency inventory, review owner and exception expiry.",
+    "question": "Why preserve the build record?",
+    "answer": "It connects a deployed artifact to its source, approvals and checks."
+  },
+  "Cryptography Deep Dive": {
+    "intro": "Certificates require ownership, renewal and a plan for unexpected replacement.",
+    "practice": "Build a fictional certificate inventory with expiry dates and backup owners.",
+    "question": "Why verify service health after renewal?",
+    "answer": "A replacement may be issued successfully but still need to be deployed to every service."
+  },
+  "Compliance Frameworks": {
+    "intro": "A control becomes measurable when its purpose, owner and evidence are explicit.",
+    "practice": "Map three organizational safeguards to evidence and a review schedule.",
+    "question": "How does evidence differ from a written policy?",
+    "answer": "A policy states intent. Dated records demonstrate actions taken."
+  },
+  "Building a Security Operations Center (SOC)": {
+    "intro": "An operations team needs clear escalation rules and measurable service quality.",
+    "practice": "Design a queue with severity, owner, time to acknowledgement and an escalation point.",
+    "question": "Why track the age of unresolved work alongside ticket counts?",
+    "answer": "A small queue may still contain long-running cases with serious impact."
+  },
+  "Introduction to UX Design": {
+    "intro": "Good UX starts with the task a person is trying to finish.",
+    "practice": "Choose a frustrating everyday screen. Describe the user, their goal and the obstacle in one sentence.",
+    "question": "What tells you the redesign helped?",
+    "answer": "Compare how easily people complete the same task before and after the change."
+  },
+  "UI vs UX": {
+    "intro": "The interface is what people interact with. The experience includes the whole journey.",
+    "practice": "Sketch a booking screen and the steps leading to and following it.",
+    "question": "Can a polished screen still produce a poor experience?",
+    "answer": "Yes. A hidden fee or missing confirmation can undermine the whole journey."
+  },
+  "Design Principles": {
+    "intro": "Hierarchy guides attention. Related items should feel related before someone reads every label.",
+    "practice": "Redraw a crowded page using one main heading, grouped details and one primary action.",
+    "question": "How would you test the visual hierarchy quickly?",
+    "answer": "Show the screen briefly and ask what stood out and what to do next."
+  },
+  "Color Theory": {
+    "intro": "Colour can reinforce meaning but some users cannot distinguish certain colours.",
+    "practice": "Design success and error messages that still work in greyscale.",
+    "question": "How can a form communicate an error without relying on red?",
+    "answer": "Add a clear text explanation next to the field and an accessible visual cue."
+  },
+  "Typography": {
+    "intro": "A small, consistent type scale helps people scan a page.",
+    "practice": "Choose sizes for a heading, body and caption. Try them on a long paragraph and a narrow screen.",
+    "question": "What can improve readability besides font size?",
+    "answer": "Comfortable line length, line spacing, contrast and clear paragraph breaks."
+  },
+  "Introduction to Figma": {
+    "intro": "Auto layout describes how elements respond when their contents change.",
+    "practice": "Make a button with padding and replace a short label with a longer translation.",
+    "question": "What should happen to the container?",
+    "answer": "It should accommodate the label or wrap it intentionally without clipping or overlapping."
+  },
+  "User Research Basics": {
+    "intro": "Useful interviews uncover concrete past behaviour.",
+    "practice": "Rewrite three leading questions as neutral prompts about a recent real experience.",
+    "question": "Why ask about the last time someone booked a trip?",
+    "answer": "Specific events reveal steps and obstacles that hypothetical preferences can miss."
+  },
+  "Information Architecture": {
+    "intro": "Information architecture helps people predict where things belong.",
+    "practice": "Group ten items into a menu and ask a peer where they would find one of them.",
+    "question": "What can you learn from card sorting?",
+    "answer": "It reveals how participants group and label related information."
+  },
+  "Wireframing and Prototyping": {
+    "intro": "A wireframe tests structure before visual polish. A prototype tests a sequence of actions.",
+    "practice": "Connect three low-detail screens for a purchase, including a way back.",
+    "question": "When is a low-detail prototype enough?",
+    "answer": "When the question concerns navigation or sequence rather than visual precision."
+  },
+  "Component Design Systems": {
+    "intro": "Components should describe interaction states as well as their default appearance.",
+    "practice": "Specify button variants for idle, loading, disabled and error recovery.",
+    "question": "Why define when a component should be used?",
+    "answer": "Usage rules prevent visually consistent controls from behaving inconsistently."
+  },
+  "Mobile Design": {
+    "intro": "Mobile layouts need room for touch, variable text and temporary overlays.",
+    "practice": "Sketch a checkout screen with the on-screen keyboard visible.",
+    "question": "What can go wrong when a fixed button covers the lower screen?",
+    "answer": "It can hide the focused field, an error or the next action."
+  },
+  "Usability Testing": {
+    "intro": "Usability testing observes whether people can finish a realistic task.",
+    "practice": "Write a task prompt for changing a delivery address without naming the menu or control.",
+    "question": "Why avoid naming the control in the task?",
+    "answer": "That would guide participants past the very discovery problem you want to measure."
+  },
+  "Accessibility in Design": {
+    "intro": "Accessible design includes focus behaviour, readable labels and alternatives to visual cues.",
+    "practice": "Annotate the focus order and validation messages for a short form.",
+    "question": "What does a persistent label provide that a placeholder cannot?",
+    "answer": "It stays visible while a person types or reviews their answer."
+  },
+  "User Flows and Journey Mapping": {
+    "intro": "A user flow describes decisions. A journey map adds context and experience over time.",
+    "practice": "Map a delayed order from purchase to resolution and include the support touchpoint.",
+    "question": "When is a journey map more useful than a screen flow?",
+    "answer": "When the problem crosses channels or depends on what happens outside the interface."
+  },
+  "Microinteractions and Motion Design principles": {
+    "intro": "Motion can clarify a change of state when it has a purpose.",
+    "practice": "Design a save confirmation with standard and reduced-motion versions.",
+    "question": "What must remain when animation is removed?",
+    "answer": "The user should still understand that the action succeeded and what changed."
+  },
+  "Heuristic Evaluation": {
+    "intro": "A heuristic review connects each issue to a principle and its effect on a task.",
+    "practice": "Record three issues, affected users and severity in a sample product.",
+    "question": "How should you prioritize two equally frequent issues?",
+    "answer": "Consider their impact, available recovery and how essential the affected task is."
+  },
+  "Data-Driven Design": {
+    "intro": "A funnel shows where people leave, but usually needs qualitative follow-up.",
+    "practice": "Sketch a three-step funnel and write two explanations for one drop-off.",
+    "question": "What evidence can distinguish the explanations?",
+    "answer": "Observe users at that step or run a focused follow-up study."
+  },
+  "Handoff to Developers": {
+    "intro": "Handoff should cover content constraints and behaviour, not only dimensions.",
+    "practice": "Annotate a design for loading, empty, long-text and error states.",
+    "question": "Why include real-looking long content?",
+    "answer": "It exposes wrapping, truncation and layout assumptions before implementation."
+  },
+  "Advanced Figma": {
+    "intro": "Variables and component properties can represent purposeful differences between variants.",
+    "practice": "Design one reusable card with optional media and two density modes.",
+    "question": "How do you avoid an unmanageable variant set?",
+    "answer": "Separate independent properties and compose smaller components where appropriate."
+  },
+  "Design System Architecture": {
+    "intro": "Design tokens connect visual decisions to reusable meanings.",
+    "practice": "Map raw colour values to semantic roles and test the roles across themes.",
+    "question": "Why name a token by purpose instead of a colour?",
+    "answer": "Its role can stay stable when the palette or theme changes."
+  },
+  "Strategic UX": {
+    "intro": "A design strategy connects a user problem to a measurable outcome.",
+    "practice": "Write a hypothesis with a target audience, expected behaviour and guardrail.",
+    "question": "Why specify a guardrail?",
+    "answer": "Improving one metric can unintentionally harm another important outcome."
+  },
+  "Quantitative UX Research": {
+    "intro": "A survey result depends on how respondents were selected.",
+    "practice": "Compare responses from active customers with those from recent dropouts.",
+    "question": "What bias can an in-app survey introduce?",
+    "answer": "It may miss people who abandoned the product or cannot reach the survey."
+  },
+  "Service Design": {
+    "intro": "A service blueprint pairs customer actions with supporting operations.",
+    "practice": "Map a return request across the customer, support team and warehouse.",
+    "question": "Where might a delay be invisible in a screen prototype?",
+    "answer": "A handoff or approval behind the interface may hold up the service."
+  },
+  "Emotional Design and Persuasive UI patterns": {
+    "intro": "Good decision design supports informed choices and easy reversal.",
+    "practice": "Redesign a cancellation flow to make consequences and alternatives equally clear.",
+    "question": "How can you check for manipulative friction?",
+    "answer": "Compare the clarity and effort required to join, decline and leave."
+  },
+  "Cross-platform Design": {
+    "intro": "Cross-platform consistency is about predictable outcomes across different conventions.",
+    "practice": "Translate the same navigation task into desktop and mobile layouts.",
+    "question": "Which details should remain consistent?",
+    "answer": "Maintain terminology, information structure and outcomes while adapting input patterns."
+  },
+  "UX Writing and Content Strategy": {
+    "intro": "Interface writing helps people make decisions and recover from mistakes.",
+    "practice": "Rewrite a vague payment error with a cause when known, a next step and an alternative.",
+    "question": "Why avoid an unsupported explanation for the error?",
+    "answer": "It could lead a user toward the wrong recovery step."
+  },
+  "Design Sprints and Rapid Ideation facilitation": {
+    "intro": "A design sprint reduces uncertainty by testing a specific assumption early.",
+    "practice": "Plan a short prototype study around the riskiest assumption in a service idea.",
+    "question": "How do you know what to prototype first?",
+    "answer": "Choose the assumption whose failure would most change the decision to proceed."
+  },
+  "AI-augmented Design workflows and tools": {
+    "intro": "Generated alternatives need explicit evaluation against user evidence.",
+    "practice": "Compare two generated layouts with a rubric covering task success, accessibility and clarity.",
+    "question": "Why keep generated personas separate from research findings?",
+    "answer": "Generated descriptions are hypotheses. They do not establish actual user behaviour."
+  },
+  "Python for Data Science": {
+    "intro": "A DataFrame is a table of labelled columns. A numeric column supports calculations while an identifier often belongs in text.",
+    "practice": "Make a three-row table with product codes, prices and quantities. Calculate a total for each row.",
+    "question": "Why store the code 0012 as text?",
+    "answer": "The leading zeros are part of the identifier and would disappear in an integer."
+  },
+  "Data Cleaning": {
+    "intro": "Missing values, duplicate records and inconsistent types can change results.",
+    "practice": "Create a small sales table with one missing price and one repeated order. Record each cleaning decision.",
+    "question": "Why could filling a missing price with zero distort a report?",
+    "answer": "An unknown price is different from a free item. Zero can bias the average and total."
+  },
+  "Exploratory Data Analysis (EDA)": {
+    "intro": "Exploration starts by checking the shape of a dataset and looking for surprising distributions.",
+    "practice": "Summarize a numeric column, draw its distribution and inspect its largest value.",
+    "question": "Should you remove an unusual value immediately?",
+    "answer": "First check its source and meaning. A rare but valid event might be the most useful observation."
+  },
+  "Data Visualization": {
+    "intro": "A line chart shows change over time. Bars make separate categories easy to compare.",
+    "practice": "Plot the same weekly results as bars and as a line. Label units and write one takeaway.",
+    "question": "When could connecting points with a line mislead?",
+    "answer": "It suggests continuity or sequence between categories that may have neither."
+  },
+  "Introduction to Statistics": {
+    "intro": "A mean uses every value. A median depends on the middle position after sorting.",
+    "practice": "Find the mean and median of 2, 3, 4, 5 and 56. Replace 56 with 560 and repeat.",
+    "question": "Which statistic is less affected by the replacement, and why?",
+    "answer": "The median stays at 4 because the middle observation did not change. The mean increases."
+  },
+  "SQL for Data Analysis": {
+    "intro": "Grouping combines rows at a chosen level of detail. A join can change that level.",
+    "practice": "Sketch orders and order items tables. Count orders before and after joining the two.",
+    "question": "Why can a join inflate a sum of order totals?",
+    "answer": "One order can appear once per item. Aggregate at the correct level before summing."
+  },
+  "Jupyter Notebooks": {
+    "intro": "Notebook cells share a running session, so execution order affects results.",
+    "practice": "Write a short analysis with one question, a table, a plot and a conclusion. Restart and run it in order.",
+    "question": "What can restarting reveal?",
+    "answer": "It exposes hidden dependencies on variables created during earlier experiments."
+  },
+  "Introduction to Machine Learning concepts": {
+    "intro": "Supervised learning uses known targets. Clustering looks for structure without target labels.",
+    "practice": "Frame one prediction task and one grouping task for the same customer table.",
+    "question": "Which task needs known outcomes for training?",
+    "answer": "Predicting a labelled outcome needs examples of that outcome. Clustering can group examples without labels."
+  },
+  "Supervised Learning": {
+    "intro": "Classification predicts categories. Regression predicts numeric quantities.",
+    "practice": "Define a target and a baseline for predicting cancellation or monthly sales.",
+    "question": "Why compare a model with a simple baseline?",
+    "answer": "It shows whether the added complexity improves on an easy prediction rule."
+  },
+  "Model Evaluation": {
+    "intro": "Evaluation should reflect the cost of specific mistakes.",
+    "practice": "Sketch a confusion matrix for 100 cases with only five positive examples.",
+    "question": "How could a model reach 95% accuracy but find no positives?",
+    "answer": "Predicting negative every time gets 95 cases right and misses all five positives."
+  },
+  "Ensemble Methods": {
+    "intro": "Ensembles combine several models and benefit when individual errors differ.",
+    "practice": "Compare a single shallow tree with a small forest on identical validation data.",
+    "question": "Why might averaging identical models add no value?",
+    "answer": "Identical predictions repeat the same errors. There is no variation to average away."
+  },
+  "Feature Engineering": {
+    "intro": "A useful feature must be available at the moment of prediction.",
+    "practice": "List possible predictors and remove anything recorded after the target event.",
+    "question": "Why exclude an account closure date when predicting future churn?",
+    "answer": "The closure date reveals a future outcome that would be unavailable at prediction time."
+  },
+  "Unsupervised Learning": {
+    "intro": "Distance-based clusters depend on feature scales and the chosen representation.",
+    "practice": "Cluster a small two-column dataset before and after scaling. Compare membership.",
+    "question": "Why can a large numeric range dominate distance?",
+    "answer": "Large differences in that feature can overshadow differences on smaller scales."
+  },
+  "Natural Language Processing (NLP)": {
+    "intro": "A text representation determines which parts of language a model can use.",
+    "practice": "Compare individual words and word pairs for the phrases good and not good.",
+    "question": "What does a word pair preserve here?",
+    "answer": "The pair captures the nearby negation that isolated word counts may lose."
+  },
+  "Time Series Analysis": {
+    "intro": "Forecasts should be evaluated on observations later than the training data.",
+    "practice": "Draw three rolling windows for a weekly demand forecast.",
+    "question": "Why can randomly splitting a time series overstate performance?",
+    "answer": "The model may train on future conditions unavailable at the forecast date."
+  },
+  "Data Pipelines": {
+    "intro": "A reliable data pipeline can recover from a rerun without duplicating its output.",
+    "practice": "Draw an ingestion, validation and transform flow. Specify how repeated records are handled.",
+    "question": "What makes a pipeline step idempotent?",
+    "answer": "Repeating it with the same inputs leaves the same intended output."
+  },
+  "Scikit-learn deep dive": {
+    "intro": "A pipeline fits preprocessing and estimation together within each training split.",
+    "practice": "Place scaling and a classifier inside a pipeline, then plan cross-validation.",
+    "question": "Why fit the scaler inside each fold?",
+    "answer": "Validation statistics must stay out of the training transformations."
+  },
+  "Introduction to Deep Learning": {
+    "intro": "A neural network updates its parameters using training errors. Validation monitors generalization.",
+    "practice": "Sketch training and validation curves for an overfitting model.",
+    "question": "What pattern suggests overfitting?",
+    "answer": "Training loss keeps falling while validation loss consistently rises."
+  },
+  "Deep Learning Architectures": {
+    "intro": "An architecture encodes assumptions about the structure of its inputs.",
+    "practice": "Compare an image classifier with a sequence model and identify useful inductive biases.",
+    "question": "Why use a small shared filter across image locations?",
+    "answer": "It can detect a local pattern at different positions while reusing parameters."
+  },
+  "Transfer Learning and Fine-tuning pre-trained models": {
+    "intro": "Transfer learning reuses representations from a previously trained model.",
+    "practice": "Design a comparison of a frozen encoder and partial fine-tuning with identical validation splits.",
+    "question": "Why start with a frozen baseline?",
+    "answer": "It limits training cost and shows whether additional tuning improves the target task."
+  },
+  "MLOps": {
+    "intro": "Model operations connect data versions, deployments and post-release measurements.",
+    "practice": "Write a model release record with dataset version, validation results and rollback criteria.",
+    "question": "Does a shift in inputs alone prove accuracy dropped?",
+    "answer": "No. It signals a change worth investigating. Confirm the effect with outcomes when available."
+  },
+  "Big Data Processing": {
+    "intro": "Distributed work can stall when one partition carries most of the data.",
+    "practice": "Sketch a grouped aggregation where one key accounts for half the records.",
+    "question": "Why can adding workers fail to fix a skewed job?",
+    "answer": "One unusually large partition can remain the bottleneck while other workers wait."
+  },
+  "Advanced NLP": {
+    "intro": "Retrieval can supply relevant passages, but relevance and answer fidelity are separate concerns.",
+    "practice": "Draft an evaluation set with answerable questions and questions missing supporting evidence.",
+    "question": "How would you distinguish a retrieval failure from an answer failure?",
+    "answer": "Check whether the retrieved passages contained adequate evidence before evaluating the response."
+  },
+  "Causal Inference and Experiment Design": {
+    "intro": "Causal questions require a comparison that isolates the intervention.",
+    "practice": "Design an experiment with a randomization unit, outcome and guardrail.",
+    "question": "Why can comparing volunteers with nonparticipants be misleading?",
+    "answer": "Pre-existing differences may affect both participation and the outcome."
+  },
+  "Bayesian Statistics and probabilistic programming": {
+    "intro": "A Bayesian update combines prior information with evidence through a likelihood.",
+    "practice": "Sketch two different priors for a conversion rate and discuss a small sample of observations.",
+    "question": "When can the choice of prior strongly affect the result?",
+    "answer": "When information in the observations is limited relative to the prior."
+  },
+  "Recommender Systems": {
+    "intro": "Recommendation quality depends on relevance, variety and who receives exposure.",
+    "practice": "Define a popularity baseline and compare its catalogue coverage with a personalized list.",
+    "question": "Why evaluate new users separately?",
+    "answer": "They have little interaction history and may experience a different recommendation policy."
+  },
+  "Graph Neural Networks and knowledge graphs": {
+    "intro": "Graph representations include relationships as well as attributes.",
+    "practice": "Draw a graph of users and items with a timestamp for each interaction.",
+    "question": "What could leak future information into a graph prediction?",
+    "answer": "Edges created after the prediction date can reveal outcomes unavailable at the time."
+  },
+  "Responsible AI": {
+    "intro": "An average quality score can hide important differences between user groups.",
+    "practice": "Draft a model card with intended use, excluded uses, subgroup checks and an appeal route.",
+    "question": "Why report sample counts alongside subgroup results?",
+    "answer": "Estimates from small groups can be unstable and need explicit uncertainty."
+  },
+  "Cloud Concepts": {
+    "intro": "Cloud service models divide work between the provider and your team. A managed platform takes on more operating tasks than a basic virtual machine.",
+    "practice": "Draw two ways to host a page and list who maintains the software and operating system in each.",
+    "question": "Why might a small team choose a managed platform?",
+    "answer": "It reduces routine infrastructure work and may trade away some control over configuration."
+  },
+  "Introduction to AWS": {
+    "intro": "Cloud applications often use different services for files, computing and structured records.",
+    "practice": "Sketch a photo library using object storage, a database and a service that creates thumbnails.",
+    "question": "Where should you keep the original photo and its searchable tags?",
+    "answer": "Store the photo as an object. Keep tags and a reference to the object in a queryable store."
+  },
+  "Linux Administration": {
+    "intro": "Scheduled jobs need explicit paths, permissions and observable results.",
+    "practice": "Write a plan for a nightly report with an input folder, output location and failure log.",
+    "question": "Why can a command work in a terminal but fail on a schedule?",
+    "answer": "The scheduled process may run with a different user, working directory or environment."
+  },
+  "Networking on Cloud": {
+    "intro": "Subnets organize network resources. Access rules control which connections are allowed.",
+    "practice": "Sketch a public web tier and a private data tier with the required connections.",
+    "question": "Why keep a database off the public internet?",
+    "answer": "Only the application tier needs to reach it. Restricting access reduces unnecessary exposure."
+  },
+  "Storage Solutions": {
+    "intro": "Object storage organizes files by keys. Block storage exposes a volume to an operating system.",
+    "practice": "Choose storage for product images, a virtual machine boot disk and shared documents.",
+    "question": "Which storage suits a collection of images fetched individually by name?",
+    "answer": "Object storage lets an application retrieve each image by its key."
+  },
+  "Cloud Billing and Cost Management basics": {
+    "intro": "Cloud costs can include running time, stored data and transfers.",
+    "practice": "Make a monthly estimate using hypothetical unit prices. Identify what keeps costing money after a server stops.",
+    "question": "Why might the bill continue after computing stops?",
+    "answer": "Saved volumes, snapshots and other retained resources can still incur charges."
+  },
+  "Introduction to Docker": {
+    "intro": "An image describes a packaged environment. A container is an instance created from that image.",
+    "practice": "Draw the steps from a Dockerfile to an image and two running containers.",
+    "question": "What happens to files in a container's writable layer when it is removed?",
+    "answer": "They are lost with the container. Store persistent data separately."
+  },
+  "Version Control with Git for cloud projects": {
+    "intro": "Version control records configuration changes and provides a review history.",
+    "practice": "Sketch a small infrastructure repository with a README, configuration and a sample settings file.",
+    "question": "What should be left out of version control?",
+    "answer": "Keep real credentials and private environment settings in a dedicated secret store."
+  },
+  "Container Orchestration": {
+    "intro": "Orchestration continually compares desired state with the actual running workload.",
+    "practice": "Describe a service with three replicas and explain what should happen when one fails.",
+    "question": "Why does adding replicas alone fail to guarantee availability?",
+    "answer": "They can share a failure domain or depend on a single unavailable service."
+  },
+  "Serverless Computing": {
+    "intro": "Serverless handlers may receive a repeated event after a retry.",
+    "practice": "Draw an order notification workflow with duplicate detection.",
+    "question": "How do you avoid sending two confirmations for the same event?",
+    "answer": "Use a stable event identifier and a durable record of the processing result."
+  },
+  "Infrastructure as Code": {
+    "intro": "Infrastructure as code describes desired resources in reviewable files.",
+    "practice": "Draft a change workflow with a proposed plan, approval and reconciliation.",
+    "question": "What is configuration drift?",
+    "answer": "It is a difference between the intended configuration and the deployed state."
+  },
+  "CI/CD on Cloud": {
+    "intro": "A delivery pipeline separates building, checking and releasing a change.",
+    "practice": "Define one automated quality check and one service health check for a deployment.",
+    "question": "Why check service health after tests pass?",
+    "answer": "The runtime configuration and dependencies can differ from the test environment."
+  },
+  "Cloud Databases": {
+    "intro": "Database selection follows the access patterns and consistency requirements of the application.",
+    "practice": "Compare storing orders and browsing recent events in two different data models.",
+    "question": "When is a relational model particularly useful?",
+    "answer": "When the application needs structured relationships, constraints and transactions across records."
+  },
+  "Monitoring and Logging": {
+    "intro": "Metrics summarize behaviour, logs describe events and traces connect work across services.",
+    "practice": "Sketch how to investigate rising checkout latency with each kind of signal.",
+    "question": "Which signal helps locate time spent across several services for one request?",
+    "answer": "A distributed trace links the spans and timing for that request."
+  },
+  "Cloud Security": {
+    "intro": "Workload identities give services their own permissions without sharing a person's account.",
+    "practice": "Write a narrowly scoped access policy in plain language for a file processor.",
+    "question": "Why use separate identities for unrelated services?",
+    "answer": "Each can receive only its needed permissions and have its activity reviewed independently."
+  },
+  "Microservices Architecture": {
+    "intro": "A service boundary should reflect ownership and independent change.",
+    "practice": "Split an ordering flow into components and mark every network dependency.",
+    "question": "What is a cost of splitting a single service into many?",
+    "answer": "More network failures, coordination work and operational overhead."
+  },
+  "Message Queues": {
+    "intro": "Queues decouple producers from workers and can absorb temporary traffic spikes.",
+    "practice": "Draw a processing queue with retries and an isolated destination for repeated failures.",
+    "question": "What does a steadily rising age of the oldest message suggest?",
+    "answer": "Workers may be unable to keep up or some messages may be stuck."
+  },
+  "Multi-cloud Strategies and hybrid deployments": {
+    "intro": "Spreading work across providers changes the cost and complexity of operating it.",
+    "practice": "Sketch the identity, observability and data movement needs of a hybrid service.",
+    "question": "Why estimate data transfer before choosing a hybrid architecture?",
+    "answer": "Frequent cross-boundary traffic can add significant cost and latency."
+  },
+  "Advanced Kubernetes": {
+    "intro": "Workload placement and disruption policies jointly influence resilience.",
+    "practice": "Design a placement plan for replicas across three zones and a maintenance window.",
+    "question": "Why consider both placement and disruption controls?",
+    "answer": "Placement spreads risk. Disruption controls limit certain planned interruptions."
+  },
+  "Platform Engineering": {
+    "intro": "A platform can package common deployment choices into a supported workflow.",
+    "practice": "Define a service template with safe defaults, documentation and an escape route.",
+    "question": "How would you tell if the platform helps developers?",
+    "answer": "Measure time to first successful deployment and the support needed to get there."
+  },
+  "FinOps": {
+    "intro": "A unit cost links spend to a useful outcome.",
+    "practice": "Compare two months of costs per completed transaction while holding quality in view.",
+    "question": "Can total spend rise while efficiency improves?",
+    "answer": "Yes. Successful volume can grow faster than cost so cost per outcome falls."
+  },
+  "Site Reliability Engineering (SRE)": {
+    "intro": "A service level objective sets a target for a user-visible measure over a defined window.",
+    "practice": "Calculate the allowable failures for 10,000 requests at a 99.9% success objective.",
+    "question": "What is the error budget in this example?",
+    "answer": "Ten unsuccessful requests are allowed within the measured window."
+  },
+  "Zero Downtime Deployments": {
+    "intro": "Gradual release limits the number of people exposed to an unexpected regression.",
+    "practice": "Design a staged rollout with a comparison group and clear pause criteria.",
+    "question": "Why check database compatibility before a rollback?",
+    "answer": "An earlier application version may be unable to read the new schema or data."
+  },
+  "Data Engineering on Cloud": {
+    "intro": "Event time records when something happened. Processing time records when the system handled it.",
+    "practice": "Sketch an hourly aggregation with late events and define a correction policy.",
+    "question": "What breaks if delayed events are grouped only by arrival time?",
+    "answer": "The report can assign activity to the wrong hour."
+  },
+  "Edge Computing and CDN architectures": {
+    "intro": "An edge cache can reduce latency, but it needs a freshness and privacy policy.",
+    "practice": "Assign cache rules to versioned assets, public news and a private account page.",
+    "question": "Why give static assets versioned URLs?",
+    "answer": "A new URL can point to updated content while older immutable files stay cached."
+  },
+  "Advanced Security": {
+    "intro": "A workload can receive short-lived credentials based on its verified identity.",
+    "practice": "Map the identity path between an automated build and its deployment target.",
+    "question": "What is the benefit of short credential lifetimes?",
+    "answer": "They limit the window in which outdated credentials remain usable."
+  },
+  "Cloud-native AI/ML pipelines": {
+    "intro": "A training workflow should connect a dataset snapshot to the model artifact and evaluation record.",
+    "practice": "Diagram a training pipeline with versioned inputs, validation and approval before deployment.",
+    "question": "Why record transformations as well as raw data versions?",
+    "answer": "Changing preprocessing can change predictions even when the input dataset is unchanged."
+  },
+  "Designing for disaster recovery and high availability": {
+    "intro": "Recovery goals define acceptable downtime and data loss separately.",
+    "practice": "Draft a recovery exercise with a backup timestamp, restoration time and service checks.",
+    "question": "How do recovery time and recovery point objectives differ?",
+    "answer": "The first targets how soon service returns. The second limits how much recent data can be lost."
+  }
+}

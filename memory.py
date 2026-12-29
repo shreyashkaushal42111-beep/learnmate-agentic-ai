@@ -5,14 +5,17 @@ Stores and retrieves student profiles, roadmaps, completed topics,
 and feedback history in a local SQLite database.
 """
 
+import os
 import sqlite3
+from contextlib import closing
 import json
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 
-DB_PATH = "learnmate.db"
+DB_PATH = os.environ.get("LEARNMATE_DB", "learnmate.db")
+REVIEW_INTERVALS = (1, 3, 7)
 
 
 # ---------------------------------------------------------------------------
@@ -47,6 +50,16 @@ def init_db() -> None:
             week         INTEGER,
             completed_at TEXT,
             FOREIGN KEY (student_id) REFERENCES students(student_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS study_cards (
+            student_id TEXT NOT NULL REFERENCES students(student_id),
+            week INTEGER NOT NULL,
+            topic TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            due TEXT,
+            stage INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(student_id, week, topic)
         );
 
         CREATE TABLE IF NOT EXISTS feedback_history (
@@ -136,7 +149,7 @@ def list_students() -> list[dict]:
 # Roadmap CRUD
 # ---------------------------------------------------------------------------
 
-def save_roadmap(student_id: str, roadmap: dict) -> None:
+def save_roadmap(student_id: str, roadmap: dict, feedback=None) -> None:
     """Upsert the student's current roadmap."""
     conn = _connect()
     conn.execute(
@@ -149,8 +162,19 @@ def save_roadmap(student_id: str, roadmap: dict) -> None:
         """,
         (student_id, json.dumps(roadmap), _now()),
     )
+    if feedback:
+        conn.execute("INSERT INTO feedback_history (student_id, feedback, timestamp) VALUES (?, ?, ?)",
+                     (student_id, feedback, _now()))
     conn.commit()
     conn.close()
+
+
+def change_minutes(student_id, minutes):
+    with closing(_connect()) as conn, conn:
+        conn.execute(
+            "UPDATE roadmaps SET roadmap_json=json_set(roadmap_json, '$.minutes', ?), "
+            "updated_at=? WHERE student_id=?", (minutes, _now(), student_id),
+        )
 
 
 def get_roadmap(student_id: str) -> Optional[dict]:
@@ -170,22 +194,79 @@ def get_roadmap(student_id: str) -> Optional[dict]:
 # Completed topics
 # ---------------------------------------------------------------------------
 
-def mark_topic_complete(student_id: str, topic: str, week: int) -> None:
-    """Record a topic as completed for the student."""
-    conn = _connect()
-    # Avoid duplicates
-    existing = conn.execute(
-        "SELECT id FROM completed_topics WHERE student_id = ? AND topic = ?",
-        (student_id, topic),
-    ).fetchone()
-    if existing is None:
+def _set_completion(conn, student_id, topic, week, done, today):
+    key = (student_id, week, topic)
+    if done:
+        exists = conn.execute(
+            "SELECT 1 FROM completed_topics WHERE student_id=? AND week=? AND topic=?", key
+        ).fetchone()
+        if exists:
+            return
         conn.execute(
-            "INSERT INTO completed_topics (student_id, topic, week, completed_at) "
-            "VALUES (?, ?, ?, ?)",
-            (student_id, topic, week, _now()),
+            "INSERT INTO completed_topics (student_id,week,topic,completed_at) VALUES (?,?,?,?)",
+            (*key, _now()),
         )
-        conn.commit()
-    conn.close()
+        due = (today + timedelta(days=REVIEW_INTERVALS[0])).isoformat()
+    else:
+        conn.execute(
+            "DELETE FROM completed_topics WHERE student_id=? AND week=? AND topic=?", key
+        )
+        due = None
+    conn.execute(
+        """INSERT INTO study_cards (student_id,week,topic,due) VALUES (?,?,?,?)
+           ON CONFLICT(student_id,week,topic) DO UPDATE SET due=excluded.due, stage=0""",
+        (*key, due),
+    )
+
+
+def set_complete(student_id, topic, week, done=True, *, today=None):
+    """Keep the first review and progress in sync. Undo never deletes notes."""
+    with closing(_connect()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        _set_completion(conn, student_id, topic, week, done, today or date.today())
+
+
+def mark_topic_complete(student_id: str, topic: str, week: int) -> None:
+    set_complete(student_id, topic, week)
+
+
+def study_cards(student_id):
+    with closing(_connect()) as conn:
+        rows = conn.execute(
+            "SELECT week,topic,note,due,stage FROM study_cards WHERE student_id=?", (student_id,)
+        ).fetchall()
+    return {(w, t): {"note": note, "due": due, "stage": stage}
+            for w, t, note, due, stage in rows}
+
+
+def save_note(student_id, week, topic, note):
+    with closing(_connect()) as conn, conn:
+        conn.execute(
+            """INSERT INTO study_cards (student_id,week,topic,note) VALUES (?,?,?,?)
+               ON CONFLICT(student_id,week,topic) DO UPDATE SET note=excluded.note""",
+            (student_id, week, topic, note.strip()),
+        )
+
+
+def rate_review(student_id, week, topic, remembered, *, today=None):
+    """Only advance a due card once, including across simultaneous browser tabs."""
+    now = today or date.today()
+    key = (student_id, week, topic)
+    with closing(_connect()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT stage FROM study_cards WHERE student_id=? AND week=? AND topic=? AND due<=?",
+            (*key, now.isoformat()),
+        ).fetchone()
+        if not row:
+            return
+        stage = row[0] + 1 if remembered else 0
+        due = ((now + timedelta(days=REVIEW_INTERVALS[stage])).isoformat()
+               if stage < len(REVIEW_INTERVALS) else None)
+        conn.execute(
+            "UPDATE study_cards SET stage=?, due=? WHERE student_id=? AND week=? AND topic=?",
+            (stage, due, *key),
+        )
 
 
 def get_completed_topics(student_id: str) -> list[dict]:
@@ -267,7 +348,7 @@ def get_student_state(student_id: str) -> Optional[dict]:
 # ---------------------------------------------------------------------------
 
 def _now() -> str:
-    return datetime.utcnow().isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
 
 
 # ---------------------------------------------------------------------------
