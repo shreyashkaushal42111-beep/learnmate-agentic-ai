@@ -1,4 +1,5 @@
-import {lessons,title,complete,review,revise,adjustment,answer,dateKey} from "./study.js";
+import {mountTimer} from "./focus.js";
+import {weekProgress,lessons,title,complete,review,revise,adjustment,answer,dateKey} from "./study.js";
 import {planPDF} from "./pdf.js";
 import {accounts} from "./account.js";
 import {changes, readPlan} from "./sync.js";
@@ -11,7 +12,7 @@ const options=(values,value)=>values.map(x=>'<option value="'+safe(x)+'" '+(x===
 const button=(event,label,cls="",attrs="")=>'<button type="button" data-act="'+event+'" class="'+cls+'" '+attrs+'>'+safe(label)+'</button>';
 const labels={practice:"More hands-on projects",simpler:"Simpler steps",challenge:"A harder challenge"};
 const pages=["Today","Plan","Review","Coach"];
-let catalog, plan, rows, view="Today", focus, revealed=false, undo, messages=[], pending="", feedback="";
+let stopTimer, catalog, plan, rows, view="Today", focus, revealed=false, undo, messages=[], pending="", feedback="";
 let store={plans:[],active:null},account;
 const draft={subject:"",level:"beginner",minutes:30,project:"",name:"",answers:[]};
 
@@ -92,26 +93,55 @@ function recall(row,reviewing=false) {
       :button("reveal","Show answer","fit")}`;
 }
 
+function dashboard(){
+  const weeks=weekProgress(rows,plan.done);
+  const current=remaining()?.week || weeks.at(-1).week;
+  const count=weeks.reduce((n,w)=>n+w.finished,0);
+  const percent=Math.floor(count*100/rows.length);
+  const part=count===rows.length?"Course complete":"Week "+current+" of "+weeks.length;
+  return `<section class="banner"><div>
+    <small>${safe(cap(plan.level))} <i>·</i> ${part}</small>
+    <h1>${safe(plan.subject)}</h1>
+    <div class="summary"><span>${count} of ${rows.length} topics</span><b>${percent}%</b></div>
+    <progress aria-label="Topics complete" value="${count}" max="${rows.length}"></progress>
+    </div></section>`;
+}
+
+function weekly(){
+  const weeks=weekProgress(rows,plan.done);
+  return `<section class="card week-chart">
+    <div class="between"><h3>Weekly progress</h3><span>Topics done</span></div>
+    <div class="week-bars">${weeks.map(({week,finished,total})=>`<button type="button"
+      data-act="week" data-i="${week}" aria-label="Week ${week}, ${finished} of ${total} topics. Open in plan"
+      class="week-col${week===remaining()?.week?" current":""}">
+      <span>${finished}/${total}</span>
+      <progress value="${finished}" max="${total}" aria-hidden="true"></progress>
+      <b>W${week}</b></button>`).join("")}</div></section>`;
+}
+
 function today() {
   const row=active(), card=plan.done[row.id], reviews=due().length, [learn,practice,check]=catalog.times[plan.minutes];
   const finished=!remaining()&&!focus;
-  return `<div class="grid"><div class="stack">
+  return `<div class="study-layout">${finished?"":'<div id="clock"></div>'}<div class="stack lesson">
     ${undo?button("undo","↶ Undo completion · "+undo.name,"plain fit"):""}
     ${finished?`<section class="card stack"><small>All topics complete</small><h2>Bring your project together</h2>
       <div class="tint">${safe(plan.project)}</div>Show the result, explain one choice you made and share what you would change next.
       ${button("reviews","Review my work","primary")}</section>`:
-    `<section class="card stack"><div><small>Week ${row.week} · ${learn} min to learn</small><h2>${safe(row.name)}</h2>
+    `<section class="card stack lesson-main"><div><small>Week ${row.week} · Learn for ${learn} min</small><h2>${safe(row.name)}</h2>
       <p>${safe(row.intro)}</p></div>
-      <div class="tint"><small>Try it · ${practice} min</small>${safe(row.practice)}</div>
+      <div class="tint"><small>Practice · ${practice} min</small>${safe(row.practice)}</div>
       ${recall(row)}<p class="muted">Take ${check} min to explain the answer in your own words.</p>
       ${card?button("next","Back to my next topic"):button("finish","✓ Finish topic","primary")}</section>
       <details class="card"><summary>My notes</summary><textarea id="note" maxlength="4000" aria-label="Lesson notes" placeholder="Write an example or a question…">${safe(plan.notes[row.id])}</textarea>
       <p class="muted">${account?.signedIn()?"Notes sync with your account.":"Notes save automatically in this browser."}</p></details>`}
-    </div><aside class="card stack"><div><small>Project milestone</small><h3>${safe(plan.project)}</h3></div>
+    </div><aside class="stack side">
+      ${reviews?button("reviews",reviews===1?"Review 1 topic due today":"Review "+reviews+" topics due today","review-link"):""}
+      ${weekly()}
+      <section class="card stack project"><div><small>Project milestone</small><h3>${safe(plan.project)}</h3></div>
       <div><small>Week ${row.week}</small>${safe(plan.tasks[row.week]||row.task)}</div>
-      ${button("coach","Ask the coach")}${reviews?button("reviews","Review due · "+reviews):""}
+      ${button("coach","Ask the coach")}
       <div class="recall"><small>Further reading</small>${catalog.subjects[plan.subject].guides.map(([name,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">'+safe(name)+' ↗</a>').join(" &nbsp; · &nbsp; ")}</div>
-    </aside></div>`;
+    </section></aside></div>`;
 }
 
 function planView(){
@@ -148,7 +178,8 @@ function reviewView(){
     `<h2>No reviews due today</h2>
       <p>${upcoming?"Next review · "+safe(upcoming.name)+" · "+safe(plan.done[upcoming.id].due):"Finish a topic to schedule its first review for tomorrow."}</p>${button("next","Back to study","primary fit")}`}
     </section><h3>Your notebook</h3>${planNotes()}
-    ${noted.length?noted.map(r=>`<details class="card"><summary>Week ${r.week} · ${safe(r.name)}</summary><p class="note">${safe(plan.notes[r.id])}</p>${studyBtn(r)}</details>`).join(""):'<p>Save notes under a lesson to find them here.</p>'}</div>`;
+    ${noted.length?'<input type="search" id="find-note" placeholder="Search notes or topics" aria-label="Search notes">':""}
+    ${noted.length?noted.map(r=>`<details class="card saved-note"><summary>Week ${r.week} · ${safe(r.name)}</summary><p class="note">${safe(plan.notes[r.id])}</p>${studyBtn(r)}</details>`).join(""):'<p>Save notes under a lesson to find them here.</p>'}<p id="no-notes" hidden>No notes match your search.</p></div>`;
 }
 
 function coachView(){
@@ -167,15 +198,14 @@ function coachView(){
 }
 
 function draw(){
+  stopTimer?.();stopTimer=null;
   if (!plan) {setup();return;}
-  const count=rows.filter(r=>plan.done[r.id]).length;
-  app.innerHTML=`<section class="course"><small>${safe(plan.name)} · ${safe(plan.level)} · ${plan.minutes} min per topic</small>
-    <div class="between"><h2>${safe(plan.subject)}</h2><span>${count} of ${rows.length} topics · ${Math.floor(count*100/rows.length)}%</span></div>
-    <progress aria-label="Topics complete" value="${count}" max="${rows.length}"></progress></section>
+  app.innerHTML=`${dashboard()}
     <nav aria-label="Workspace" class="choices">${pages.map(p=>button("tab",p,"",'aria-pressed="'+(p===view)+'"')).join("")}</nav>
     ${feedback?'<p role="status" class="tint">'+safe(feedback)+'</p>':""}
     ${({Today:today,Plan:planView,Review:reviewView,Coach:coachView})[view]()}`;
   feedback="";
+  if($("#clock"))stopTimer=mountTimer($("#clock"),plan.id,plan.minutes);
   if($("#note")) $("#note").oninput=e=>{plan.notes[active().id]=e.target.value;save(true)};
   if($("#minutes")) $("#minutes").onchange=e=>{plan.minutes=Number(e.target.value);save();draw()};
   if($("#search")) $("#search").oninput=e=>{
@@ -186,6 +216,16 @@ function draw(){
       if(!week.hidden) {results++;week.open=!!query||week.querySelector("summary").textContent.startsWith("Week "+active().week+" ");}
     }
     $("#empty").hidden=!!results;
+  };
+  if($("#find-note")) $("#find-note").oninput=e=>{
+    const query=e.target.value.trim().toLowerCase();
+    let matches=0;
+    for(const detail of app.querySelectorAll(".saved-note")){
+      detail.hidden=!detail.textContent.toLowerCase().includes(query);
+      if(!detail.hidden)matches++;
+      detail.open=!!query && !detail.hidden;
+    }
+    $("#no-notes").hidden=matches>0;
   };
   if($("#ask")){
     $("#ask").onsubmit=e=>{e.preventDefault();ask($("#ask input").value)};
@@ -203,12 +243,37 @@ function ask(value){
 }
 
 $("#plans").onclick=()=>{
+  const query=$("#find-plan")?.value||"";
+  const searching=document.activeElement?.id==="find-plan";
   dialog.innerHTML=`<div class="stack"><div class="between"><h2 id="library-title">My plans</h2>${button("close","Close","minor")}</div>
-    ${store.plans.map(item=>button("open",item.name+" · "+(item.desktop?.title || item.project)+" · "+cap(item.level)+" · "+
-      (item.desktop?Object.keys(item.done).length+"/"+lessons(catalog,item).length+" topics · ":"")+item.id.slice(0,6),"saved",'data-id="'+safe(item.id)+'"')).join("")}
-    ${button("new","Create another plan","primary")}</div>`;
-  dialog.showModal();
+    ${button("new","Create another plan","primary")}
+    <input type="search" id="find-plan" placeholder="Search plans by subject, project or name" aria-label="Search plans" value="${safe(query)}">
+    <div class="plan-list">${store.plans.map(item=>{
+      const total=lessons(catalog,item).length;
+      const count=Object.keys(item.done).length;
+      return `<button type="button" class="saved" data-act="open" data-id="${safe(item.id)}"
+        ${item.id===plan?.id?'aria-current="true"':""}>
+        <span class="between"><strong>${safe(item.subject)}</strong><span>${count}/${total} topics</span></span>
+        <span>${safe(item.project)}</span>
+        <span class="muted">${safe(item.name)} · ${safe(cap(item.level))} · ${item.minutes} min</span>
+        <progress value="${count}" max="${total}" aria-label="Course progress"></progress>
+      </button>`;
+    }).join("")}</div>
+    <p id="no-plans" hidden>No plans match your search.</p></div>`;
+  const input=$("#find-plan");
+  input.oninput=()=>{
+    let found=0;
+    for(const row of dialog.querySelectorAll(".saved")){
+      row.hidden=!row.textContent.toLowerCase().includes(input.value.toLowerCase().trim());
+      if(!row.hidden)found++;
+    }
+    $("#no-plans").hidden=found>0;
+  };
+  input.oninput();
+  if(!dialog.open)dialog.showModal();
+  if(searching)input.focus();
 };
+dialog.addEventListener("close",()=>{if(!dialog.open)dialog.replaceChildren()});
 
 app.addEventListener("change",e=>{
   if(!e.target.matches('input[type="checkbox"]')) return;
@@ -219,9 +284,7 @@ app.addEventListener("change",e=>{
   const detail=e.target.closest("details");
   const summary=detail.querySelector("summary");
   summary.textContent=summary.textContent.replace(/\(\d+\//,"("+detail.querySelectorAll("input:checked").length+"/");
-  const count=rows.filter(r=>plan.done[r.id]).length;
-  $("progress").value=count;
-  $(".course span").textContent=count+" of "+rows.length+" topics · "+Math.floor(count*100/rows.length)+"%";
+  $(".banner").outerHTML=dashboard();
 });
 
 document.addEventListener("click",e=>{
@@ -237,6 +300,16 @@ document.addEventListener("click",e=>{
     if(action==="reset")draft.answers=[];
     setup();
     if(action==="time")document.querySelectorAll("[data-act=time]")[Object.keys(catalog.times).indexOf(String(i))]?.focus();
+    return;
+  }
+  if(action==="week"){
+    view="Plan";revealed=false;draw();
+    const week=app.querySelectorAll(".week")[i-1];
+    if(week){
+      for(const other of app.querySelectorAll(".week"))other.open=other===week;
+      week.querySelector("summary").focus({preventScroll:true});
+      week.scrollIntoView({block:"center"});
+    }
     return;
   }
   if(action==="prompt"){ask(b.textContent);return;}
@@ -287,6 +360,7 @@ function resetWorkspace(signedIn){
   Object.assign(draft,{subject:Object.keys(catalog.subjects)[0],level:"beginner",minutes:30,project:"",name:"",answers:[]});
   store=signedIn?{plans:[],active:null}:guest();
   if(!signedIn){open(store.active);return;}
+  stopTimer?.();stopTimer=null;
   plan=null;rows=[];messages=[];undo=null;focus=null;pending="";feedback="";
   $("#plans").hidden=true;
   app.innerHTML="<h1>Your study space</h1><p>Waiting for your account data…</p>";
@@ -313,13 +387,15 @@ function displayPlans(items,first){
   const caret=input.selectionStart;
   const question=$("#ask input")?.value;
   const filter=$("#search")?.value;
+  const noteFilter=$("#find-note")?.value;
   revealed=false;undo=null;
   draw();
   if(editing && $("#note"))$("#note").closest("details").open=true;
   if(question && $("#ask input"))$("#ask input").value=question;
   if(filter && $("#search")){$("#search").value=filter;$("#search").dispatchEvent(new Event("input"));}
+  if(noteFilter && $("#find-note")){$("#find-note").value=noteFilter;$("#find-note").dispatchEvent(new Event("input"));}
   if(caret!=null && !input.isConnected){
-    const replacement=$("#note") || $("#ask input") || $("#search");
+    const replacement=$("#note") || $("#ask input") || $("#search") || $("#find-note");
     replacement?.focus({preventScroll:true});
     replacement?.setSelectionRange(caret,caret);
   }

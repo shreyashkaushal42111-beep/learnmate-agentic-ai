@@ -125,6 +125,8 @@ class StudyTests(unittest.TestCase):
         def click(label):
             next(b for b in app.button if b.label.startswith(label)).click().run()
             self.assertFalse(app.exception)
+        self.assertEqual(app.session_state["active"], self.sid)
+        click("Create another plan")
         click("Create my plan")
         sid = app.session_state["active"]
         click("Show answer")

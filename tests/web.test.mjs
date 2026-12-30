@@ -5,6 +5,8 @@ import {registerHooks} from "node:module";
 import {googleMessage} from "../_site/account.js";
 import {answer, lessons, complete, review, revise, adjustment} from "../_site/study.js";
 import {planPDF} from "../_site/pdf.js";
+import {remainingTime} from "../_site/focus.js";
+import {weekProgress} from "../_site/study.js";
 import {readPlan,changes,guestCandidates,syncQueue,desktopPlans,comparePlans} from "../_site/sync.js";
 
 const site = new URL("../_site/",import.meta.url);
@@ -14,9 +16,26 @@ const create=(subject,level,project)=>({
 });
 
 test("Only the browser app and public data are published",()=>{
-  assert.deepEqual(fs.readdirSync(site).sort(),["account.js","app.css","app.js","book.svg","catalog.json","cloud.js","google.svg","index.html","logo.svg","pdf.js","study.js","sync.js"]);
+  assert.deepEqual(fs.readdirSync(site).sort(),["account.js","app.css","app.js","book.svg","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","logo.svg","pdf.js","study.js","sync.js"]);
   assert.equal(Object.keys(catalog.lessons).length,140);
   assert.deepEqual(catalog.times["30"],[10,15,5]);
+});
+
+test("Focus sessions respect the deadline when a phone sleeps and pause without losing time",()=>{
+  assert.equal(remainingTime({left:5000,until:7000},4500),2500);
+  assert.equal(remainingTime({left:5000,until:7000},19000),0);
+  assert.equal(remainingTime({left:2500,until:0},19000),2500);
+});
+
+test("The dashboard counts real lessons and unticked topics for each week",()=>{
+  const rows=[{week:1,id:"1:1"},{week:1,id:"1:2"},{week:2,id:"2:1"}];
+  const plan={done:{}};
+  complete(plan,"1:2",true);
+  assert.deepEqual(weekProgress(rows,plan.done),[
+    {week:1,total:2,finished:1},{week:2,total:1,finished:0}
+  ]);
+  complete(plan,"1:2",false);
+  assert.equal(weekProgress(rows,plan.done)[0].finished,0);
 });
 
 test("Google sign-in and linking use separate SDK operations and guard the current account",async()=>{

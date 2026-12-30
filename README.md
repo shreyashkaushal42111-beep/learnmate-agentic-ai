@@ -1,6 +1,6 @@
 # LearnMate
 
-**[Open the live demo](https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/)** · [Run locally](#start-locally)
+**[Open LearnMate](https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/)** · [Run locally](#start-locally)
 
 LearnMate turns a project goal into an eight-week study plan. Choose a starting level or take a short assessment, pick a project and set aside 15, 30, 45 or 60 minutes per session. Each lesson includes a worked idea, a practical exercise and a question to answer from memory.
 
@@ -55,6 +55,8 @@ python -m streamlit run app.py --server.address 127.0.0.1 --browser.serverAddres
 Open [LearnMate](http://localhost:8501/). On Windows, double-click **Start LearnMate.cmd** after installing the dependencies. Planning, assessment, coaching and review all run on your device without API keys or external inference. Reference links open external resources.
 
 ## Learn and practise
+
+The dashboard shows the current week, course completion and topics finished in each week. Select a week to open its lessons. Start or pause the focus timer for a study session. The timer belongs to the current tab and never marks a lesson complete. Use **My plans** to search by project or subject and **Review** to search lesson notes.
 
 - **Today** opens the next unfinished topic. Study the explanation, try the activity and compare your answer with the example. Notes save when you leave the text box.
 - **Plan** lets you search weeks, open a specific lesson, check or undo progress and download a PDF of your current roadmap.

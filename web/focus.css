@@ -1,0 +1,16 @@
+.session-clock{background:#f0edfb;border:1px solid #ded9ed;padding:16px 17px;border-radius:19px;display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;font:500 14px/1.25 'Segoe UI',system-ui,sans-serif;color:#453f6d}
+.session-clock strong{font-size:13px;display:block;letter-spacing:.01em;font-weight:650}
+.session-clock [role=timer]{font-variant-numeric:tabular-nums;font-weight:720;font-size:30px;letter-spacing:-.04em}
+.session-clock button{display:flex;align-items:center;justify-content:center;font:650 14px/1.2 'Segoe UI',system-ui,sans-serif;color:#fff;min-height:40px;border:1px solid transparent;border-radius:12px;cursor:pointer;background:#60578e;padding:8px 16px}
+.session-clock button:hover{background:#514879}
+.session-clock .play::before{content:"";border-left:8px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent;margin-right:8px}
+.session-clock .play[aria-label^=Pause]::before{height:10px;width:3px;border-width:0 3px;border-right:3px solid currentColor}
+.session-clock .restart{background:transparent;color:#554d7d;padding:6px;min-width:37px}
+.session-clock .restart:disabled{opacity:.52;cursor:default}
+.session-clock .restart:not(:disabled):hover{background:#dfd9f4}
+.session-clock .restart svg{width:19px;height:19px}
+.session-clock progress{display:block;grid-column:1/-1;margin:2px 0 0;width:100%;height:5px;accent-color:#7065a2;background:#dcd7ee;border:0;border-radius:10px;overflow:hidden;appearance:none}
+.session-clock progress::-webkit-progress-bar{background:#dcd7ee}
+.session-clock progress::-webkit-progress-value{background:#7065a2;border-radius:10px}
+.session-clock progress::-moz-progress-bar{background:#7065a2}
+@media(max-width:810px){.session-clock{padding:10px 14px;gap:5px 8px}.session-clock [role=timer]{font-size:23px}.session-clock progress{height:3px;margin:0}.session-clock .time-copy{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.session-clock .play{padding-inline:12px}}

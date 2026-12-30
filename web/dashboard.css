@@ -1,0 +1,45 @@
+/* Shared visual elements for the browser and desktop dashboards. */
+.banner{background:#153f3d url("horizon.svg") right center / auto 100% no-repeat;border-radius:24px;overflow:hidden;position:relative;isolation:isolate;box-shadow:0 6px 18px #12352d0d}
+.banner>div{padding:29px 34px;width:55%;max-width:550px;color:white}
+.banner small{display:flex;gap:10px;align-items:center;text-transform:uppercase;font:700 12px/1.35 'Segoe UI',system-ui,sans-serif;letter-spacing:1.5px;color:#b0e5ca;margin:0 0 9px}
+.banner i{color:#f6c47e;font-style:normal}
+.banner h1{padding:0!important;margin:0!important;font:750 clamp(27px,3vw,37px)/1.13 'Segoe UI',system-ui,sans-serif!important;letter-spacing:-.035em!important;color:#fff!important;overflow-wrap:anywhere;text-wrap:balance}
+.banner .summary{display:flex;justify-content:space-between;align-items:center;color:#e1f1e8;gap:7px;margin-top:21px;font:550 14px/1.35 'Segoe UI',system-ui,sans-serif}
+.banner .summary b{color:#ffdc9b}
+.banner progress,.saved progress,.week-col progress{display:block;border:0;overflow:hidden;border-radius:10px;appearance:none;width:100%;margin:8px 0 0;height:7px;background:#ffffff40;accent-color:#ffcd78}
+.banner progress::-webkit-progress-bar{background:transparent}
+.banner progress::-webkit-progress-value{background:#ffcd78;border-radius:10px}
+.banner progress::-moz-progress-bar{background:#ffcd78;border-radius:10px}
+.week-chart .between{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.week-chart .between>span{font-size:12px;color:#57716d}
+.week-bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-top:14px}
+.week-bars .week-col{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;min-width:0;padding:5px 0;border-radius:9px;font:600 12px/1.2 'Segoe UI',system-ui,sans-serif;background:transparent;color:#59706d;border:none}
+.week-bars .week-col.current{color:#126050;background:#dcf2e9}
+.week-bars .week-col b{font-weight:650;font-size:11px}
+.week-bars .week-col span{font-size:11px;font-variant-numeric:tabular-nums}
+.week-bars button.week-col:hover{background:#f6eada;color:#854811}
+.week-col progress{margin:0;width:12px;height:52px;writing-mode:vertical-lr;direction:rtl;background:#e8efeb;accent-color:#2d907b}
+.week-col.current progress{background:#c0dfd3}
+.week-col progress::-webkit-progress-bar,.saved progress::-webkit-progress-bar{background:transparent}
+.week-col progress::-webkit-progress-value,.saved progress::-webkit-progress-value{background:#37937d;border-radius:8px}
+.week-col progress::-moz-progress-bar,.saved progress::-moz-progress-bar{background:#37937d;border-radius:8px}
+@media(max-width:940px){
+ .banner>div{padding:24px 27px;width:56%}
+ .banner::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#153f3d 15%,#153f3dbb 43%,transparent 68%);z-index:-1}
+}
+@media(max-width:680px){
+ .banner{border-radius:19px;background-size:auto 88%;background-position:calc(100% + 15px) bottom;background-image:url("horizon.svg"),linear-gradient(#5b9195 12%,#153f3d)}
+ .banner::before{background:linear-gradient(90deg,#153f3d 16%,#153f3dd9 43%,transparent 77%),linear-gradient(#153f3d 0%,#153f3d 12%,transparent 25%)}
+ .banner>div{padding:19px 18px;width:67%}
+ .banner h1{font-size:clamp(22px,5.5vw,27px)!important}
+ .banner small{font-size:10px;letter-spacing:1px;gap:6px}
+ .banner .summary{font-size:12px;margin-top:16px}
+}
+@media(max-width:480px){
+ .banner{background-size:auto 122px,cover;background-position:calc(100% + 21px) bottom,center;background-color:#153f3d;background-image:url("horizon.svg")}
+ .banner::before{background:linear-gradient(90deg,#153f3d 17%,#153f3ded 50%,#153f3d9e 62%,transparent 78%),linear-gradient(0deg,transparent 90px,#153f3d 122px)}
+ .banner>div{width:68%;min-height:139px}
+ .banner small{font-size:10px;letter-spacing:.7px;flex-wrap:wrap}
+ .banner .summary{margin-top:13px}
+}
+@media(max-width:360px){.banner small{letter-spacing:0;gap:4px}.banner>div{padding:18px 12px}.banner .summary{font-size:11px}}

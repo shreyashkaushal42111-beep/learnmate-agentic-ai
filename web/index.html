@@ -9,10 +9,16 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/12.6.0/ https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src https://learnmate-study.firebaseapp.com/__/auth/">
   <link rel="icon" href="./logo.svg">
   <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./dashboard.css">
+  <link rel="stylesheet" href="./focus.css">
   <title>LearnMate · Study workspace</title>
 </head>
 <body>
   <header><div class="brand"><img src="./logo.svg" alt="" width="38" height="38">LearnMate</div>
+    <div id="syncbar" hidden><span id="sync" role="status"></span>
+      <button id="retry" class="minor" hidden>Retry</button>
+      <button id="import" class="minor" hidden>Import guest plans</button>
+    </div>
     <div class="user-actions">
       <button id="plans" hidden>My plans</button>
       <button id="login" hidden>Log in</button>
@@ -20,15 +26,9 @@
       <button id="account" hidden>Account</button>
     </div>
   </header>
-  <div id="syncbar" hidden><span id="sync" role="status"></span>
-    <button id="retry" class="minor" hidden>Retry</button>
-    <button id="import" class="minor" hidden>Import guest plans</button>
-  </div>
   <main id="app" tabindex="-1"><h1>LearnMate</h1><p>Loading your lessons…</p>
     <noscript>Please enable JavaScript to use the study workspace.</noscript></main>
-  <footer><span id="storage" role="status">Guest plans stay in this browser. Log in to sync across devices.</span>
-    <a href="https://github.com/shreyashkaushal42111-beep/learnmate-agentic-ai" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-  </footer>
+  <footer><span id="storage" role="status">Guest plans stay in this browser. Log in to sync across devices.</span></footer>
   <dialog id="library" aria-labelledby="library-title"></dialog>
   <dialog id="identity" aria-labelledby="identity-title"></dialog>
   <script type="module" src="./app.js"></script>

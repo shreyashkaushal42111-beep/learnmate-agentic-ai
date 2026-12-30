@@ -22,8 +22,19 @@ export function dateKey(days=0, now=new Date()) {
 }
 
 export function complete(plan, id, checked, now=new Date()) {
-  if (checked) plan.done[id] ??= {stage:0, due:dateKey(1, now)};
+  if (checked) plan.done[id] ??= {stage:0, due:dateKey(1, now), completedAt:now.toISOString()};
   else delete plan.done[id];
+}
+
+export function weekProgress(rows, done){
+  const weeks=new Map();
+  for(const row of rows){
+    const result=weeks.get(row.week) || {week:row.week,finished:0,total:0};
+    result.total++;
+    if(done[row.id])result.finished++;
+    weeks.set(row.week,result);
+  }
+  return [...weeks.values()];
 }
 
 export function review(card, knew, intervals, now=new Date()) {

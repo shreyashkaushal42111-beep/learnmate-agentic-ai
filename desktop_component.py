@@ -83,6 +83,8 @@ def mount():
         <button type="button" class="cancel" hidden>Cancel</button></div>""",
         css=""".sync{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;
         font:500 14px/1.5 system-ui;color:#315751}.line{overflow-wrap:anywhere}
+        .line[title]::before{content:"";display:inline-block;width:7px;height:7px;background:#278166;
+        border-radius:50%;margin-right:7px;vertical-align:middle}
         button{background:white;border:1px solid #b8d1c8;color:#105749;padding:6px 14px;
         font:600 14px/1.5 system-ui;border-radius:12px;cursor:pointer}
         button:hover{background:#eaf6ef}button:focus-visible{outline:3px solid #52bca2}""",

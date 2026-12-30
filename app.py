@@ -18,7 +18,8 @@ st.set_page_config(page_title="LearnMate | Study workspace", page_icon="📖", l
 
 def stylesheet():
     css = (ROOT / "style.css").read_text(encoding="utf-8")
-    for name in ("logo", "book"):
+    css += "\n" + (ROOT / "web" / "dashboard.css").read_text(encoding="utf-8")
+    for name in ("logo", "book", "horizon"):
         svg = b64encode((ROOT / f"{name}.svg").read_bytes()).decode("ascii")
         css = css.replace(f"{name}.svg", "data:image/svg+xml;base64," + svg)
     return css
@@ -26,7 +27,8 @@ def stylesheet():
 
 st.html("<style>" + stylesheet() + "</style>")
 ss = st.session_state
-ss.setdefault("active", None)
+if "active" not in ss:
+    ss.active = memory.latest_plan()
 ss.setdefault("chat", [])
 ss.setdefault("view", "Today")
 ss.setdefault("focus", None)
@@ -54,15 +56,27 @@ def go(view, key=None):
 def switcher():
     students = memory.list_students()
     with st.container(key="top"):
-        brand, menu = st.columns([4, 1], vertical_alignment="center")
+        if students:
+            brand, connection, menu = st.columns([1.45, 2.45, 1], vertical_alignment="center")
+        else:
+            brand, connection = st.columns([1, 2], vertical_alignment="center")
         brand.html("""<div class="brand"><span class="logo"></span>LearnMate</div>""")
+        with connection:
+            desktop_component.mount()
         if not students:
             return
         with menu.popover("My plans", key=f"switch:{ss.active}", icon=":material/bookmarks:", width="stretch"):
-            labels = {s["student_id"]: f'{s["name"]} · {s["domain"]} · {s["skill_level"].title()} · {s["student_id"][:8]}'
-                      for s in students}
+            labels = {}
+            repeated = {}
+            for profile in students:
+                key = profile["student_id"]
+                title = f'{profile["domain"]} · {profile["name"]} · {profile["skill_level"].title()}'
+                if profile["project"]:
+                    title += f' · {profile["project"]}'
+                repeated[title] = repeated.get(title, 0) + 1
+                labels[key] = title if repeated[title] == 1 else f"{title} ({repeated[title]})"
             choices = list(labels)
-            sid = st.selectbox("Saved on this installation", choices, format_func=labels.get,
+            sid = st.selectbox("Search your plans", choices, format_func=labels.get,
                                index=choices.index(ss.active) if ss.active in labels else 0)
             st.button("Open plan", type="primary", width="stretch", on_click=activate, args=(sid,))
             if ss.active:
@@ -169,6 +183,56 @@ def recall(sid, key, lesson, review=False):
                   icon=":material/visibility:", key=f"show:{token}")
 
 
+def focus_timer(sid, minutes):
+    web = ROOT / "web"
+    timer = st.components.v2.component(
+        "study_focus_timer", html='<div class="timer-mount"></div>',
+        js=(web / "focus.js").read_text("utf-8"), css=(web / "focus.css").read_text("utf-8"),
+    )
+    timer(key=f"timer:{sid}", data={"id": sid, "minutes": minutes})
+
+
+def select_week():
+    ss.jump_to_week = int(ss["weekly_chart"]["week"])
+    go("Plan")
+
+
+def weekly_progress(items, done, current):
+    data = []
+    for week in dict.fromkeys(key[0] for key in items):
+        topics = {key for key in items if key[0] == week}
+        finished = len(done & topics)
+        data.append(dict(week=week, finished=finished, total=len(topics), active=bool(current and current[0] == week)))
+    web = ROOT / "web"
+    chart = st.components.v2.component(
+        "study_progress_chart",
+        html="""<section class="week-chart"><div class="between"><h3>Weekly progress</h3>
+                <span>Topics done</span></div><div class="week-bars"></div></section>""",
+        css=(web / "dashboard.css").read_text("utf-8") + """
+            .week-chart{padding:20px;border-radius:20px;background:white;border:1px solid #dce5df;color:#162e31}
+            .week-chart h3{font:700 20px/1.25 "Segoe UI",sans-serif;letter-spacing:-.025em;margin:0}
+            .week-bars button{cursor:pointer}
+            .week-bars button:focus-visible{outline:3px solid #299579}
+        """,
+        js="""export default function({parentElement,data,setTriggerValue}){
+          const bars=parentElement.querySelector(".week-bars");
+          bars.replaceChildren();
+          for(const {week,finished,total,active} of data){
+            const button=document.createElement("button");
+            button.className="week-col"+(active?" current":"");
+            button.setAttribute("aria-label","Week "+week+", "+finished+" of "+total+" topics. Open in plan");
+            const score=document.createElement("span"),bar=document.createElement("progress"),label=document.createElement("b");
+            score.textContent=finished+"/"+total;
+            bar.max=total;bar.value=finished;
+            label.textContent="W"+week;
+            button.append(score,bar,label);
+            button.onclick=()=>setTriggerValue("week",week);
+            bars.appendChild(button);
+          }
+        }""")
+    chart(data=data, key="weekly_chart", on_week_change=select_week)
+
+
 def today(sid, plan, items, done, cards, focus, due):
     left, right = st.columns([1.75, 1])
     with left:
@@ -188,9 +252,9 @@ def today(sid, plan, items, done, cards, focus, due):
             current = study.lesson(topic, items[focus])
             learn, build, check = study.session_times(plan.get("minutes", 30))
             with st.container(key="learn"):
-                box(f"Week {week} · {learn} min to learn", study.title(topic), tag="h2")
+                box(f"Week {week} · Learn for {learn} min", study.title(topic), tag="h2")
                 box("", current["intro"])
-                box(f"Try it · {build} min", current["practice"], "action")
+                box(f"Practice · {build} min", current["practice"], "action")
                 recall(sid, focus, current)
                 st.caption(f"Take {check} min to explain the answer in your own words.")
                 if focus not in done:
@@ -200,12 +264,15 @@ def today(sid, plan, items, done, cards, focus, due):
                     st.button("Back to my next topic", on_click=go_next, width="stretch")
             notes(sid, focus, cards)
     with right:
+        if len(items) != len(done) or ss.focus:
+            focus_timer(sid, plan.get("minutes", 30))
+        if due:
+            st.button(f"Review due · {len(due)}", icon=":material/replay:", on_click=go, args=("Review",), width="stretch")
+        weekly_progress(items, done, next((key for key in items if key not in done), None))
         with st.container(key="aside"):
             box("Project milestone", plan.get("final_project") or "Final project", tag="h3")
             box(f"Week {focus[0]}", items[focus].get("hands_on_task") or "Apply this topic to your project.")
             st.button("Ask the coach", icon=":material/forum:", on_click=go, args=("Coach", focus), width="stretch")
-            if due:
-                st.button(f"Review due · {len(due)}", icon=":material/replay:", on_click=go, args=("Review",), width="stretch")
             guides = study.GUIDES.get(plan["domain"], [])
             if guides:
                 box("Further reading", "", "rule")
@@ -217,6 +284,7 @@ def go_next():
     go("Today")
 
 def plan_view(sid, plan, items, done, current):
+    show_week = ss.pop("jump_to_week", current[0])
     box("Project", plan.get("final_project", "Your study plan"), tag="h2")
     query = st.text_input("Find a topic", placeholder="Search lessons and activities", icon=":material/search:").strip().casefold()
     visible = 0
@@ -228,7 +296,7 @@ def plan_view(sid, plan, items, done, current):
             continue
         visible += 1
         count = sum(k in done for k in topics)
-        with st.expander(f"Week {number} · {title}  ({count}/{len(topics)})", expanded=bool(query) or number == current[0]):
+        with st.expander(f"Week {number} · {title}  ({count}/{len(topics)})", expanded=bool(query) or number == show_week):
             box("Project step", week.get("hands_on_task", ""))
             for key in topics:
                 label, action = st.columns([4, 1], vertical_alignment="center")
@@ -280,6 +348,11 @@ def review_view(sid, items, cards, due, pending):
     saved = [k for k in items if cards.get(k, {}).get("note")]
     if not saved:
         st.caption("Save notes under a lesson and find them here.")
+    else:
+        query = st.text_input("Search notes", placeholder="Find a note or topic", key=f"find-note:{sid}").strip().casefold()
+        saved = [k for k in saved if query in f'{k[1]} {cards[k]["note"]}'.casefold()]
+        if not saved:
+            st.caption("No notes match your search.")
     for k in saved:
         with st.expander(f"Week {k[0]} · {study.title(k[1])}"):
             st.text(cards[k]["note"])
@@ -368,11 +441,13 @@ def workspace(sid):
     first = next((key for key in items if key not in done), next(reversed(items)))
     focus = ss.focus if ss.focus in items else first
     pct = int(len(done) * 100 / len(items))
-    st.html(f"""<div class="lm course">
-       <small>{escape(plan.get('student_name') or 'Learner')} · {escape(plan['level'].title())} · {plan.get('minutes', 30)} min per topic</small>
-       <div class="meta"><h2>{escape(plan['domain'])}</h2><span>{len(done)} of {len(items)} topics · {pct}%</span></div>
-       <div class="track" role="progressbar" aria-label="Topics completed" aria-valuenow="{pct}"><span style="width:{pct}%"></span></div>
-       </div>""")
+    stage = "Course complete" if len(done) == len(items) else f"Week {first[0]} of {len(plan['weeks'])}"
+    st.html(f"""<section class="banner"><div>
+       <small>{escape(plan['level'].title())} <i>·</i> {stage}</small>
+       <h1>{escape(plan['domain'])}</h1>
+       <div class="summary"><span>{len(done)} of {len(items)} topics</span><b>{pct}%</b></div>
+       <progress aria-label="Topics completed" value="{len(done)}" max="{len(items)}"></progress>
+       </div></section>""")
     st.segmented_control("Workspace", ["Today", "Plan", "Review", "Coach"], required=True,
                          label_visibility="collapsed", key="view", width="stretch")
     if ss.view == "Plan":
@@ -385,7 +460,6 @@ def workspace(sid):
         today(sid, plan, items, done, cards, focus, due)
 
 
-desktop_component.mount()
 switcher()
 if ss.active:
     workspace(ss.active)

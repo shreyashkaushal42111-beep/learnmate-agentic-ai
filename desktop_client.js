@@ -27,7 +27,8 @@ function desktopClient(root){
     if(!online){show("Offline · Changes saved on this computer");return;}
     if(!request || request!==ctx.data.received || sending){show("Syncing…");return;}
     delay=2000;
-    show("Synced · "+auth.currentUser.email,"Sign out",logout);
+    show("Synced","Sign out",logout);
+    line.title=auth.currentUser.email;
   }
   function retry(){
     if(!uid || failed || auth.currentUser?.uid!==uid)return;
@@ -115,6 +116,7 @@ function desktopClient(root){
   }
 
   function sessionChanged(user){
+    line.removeAttribute("title");
     clearTimeout(retryTimer);
     stop?.();stop=null;
     pairing=false;

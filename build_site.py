@@ -41,13 +41,15 @@ def catalog():
 
 def build(target):
     target.mkdir(parents=True, exist_ok=True)
-    client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js", "google.svg")
-    safe = {*client, "book.svg", "logo.svg", "catalog.json"}
+    client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js",
+              "google.svg", "focus.js", "focus.css", "dashboard.css")
+    artwork = ("book.svg", "logo.svg", "horizon.svg")
+    safe = {*client, *artwork, "catalog.json"}
     if any(f.name not in safe or f.is_symlink() for f in target.iterdir()):
         raise ValueError("Use an empty directory for the site build")
     for name in client:
         shutil.copyfile(ROOT / "web" / name, target / name)
-    for name in ("book.svg", "logo.svg"):
+    for name in artwork:
         shutil.copyfile(ROOT / name, target / name)
     data = catalog()
     (target / "catalog.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

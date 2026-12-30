@@ -132,15 +132,25 @@ def update_student_level(student_id: str, skill_level: str) -> None:
     conn.close()
 
 
+def latest_plan():
+    """Resume the most recently updated study plan when reopening the desktop."""
+    with closing(_connect()) as db:
+        row = db.execute("SELECT student_id FROM roadmaps ORDER BY updated_at DESC, rowid DESC LIMIT 1").fetchone()
+        return row[0] if row else None
+
+
 def list_students() -> list[dict]:
     """Return all students (lightweight list for UI selectors)."""
     conn = _connect()
     rows = conn.execute(
-        "SELECT student_id, name, domain, skill_level FROM students ORDER BY created_at DESC"
+        """SELECT s.student_id, s.name, s.domain, s.skill_level, r.roadmap_json
+           FROM students s LEFT JOIN roadmaps r ON s.student_id=r.student_id
+           ORDER BY r.updated_at DESC, s.created_at DESC"""
     ).fetchall()
     conn.close()
     return [
-        {"student_id": r[0], "name": r[1], "domain": r[2], "skill_level": r[3]}
+        {"student_id": r[0], "name": r[1], "domain": r[2], "skill_level": r[3],
+         "project": json.loads(r[4]).get("final_project") if r[4] else ""}
         for r in rows
     ]
 
@@ -224,6 +234,7 @@ def set_complete(student_id, topic, week, done=True, *, today=None):
     with closing(_connect()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         _set_completion(conn, student_id, topic, week, done, today or date.today())
+        conn.execute("UPDATE roadmaps SET updated_at=? WHERE student_id=?", (_now(), student_id))
 
 
 def mark_topic_complete(student_id: str, topic: str, week: int) -> None:
@@ -246,6 +257,7 @@ def save_note(student_id, week, topic, note):
                ON CONFLICT(student_id,week,topic) DO UPDATE SET note=excluded.note""",
             (student_id, week, topic, note.strip()),
         )
+        conn.execute("UPDATE roadmaps SET updated_at=? WHERE student_id=?", (_now(), student_id))
 
 
 def rate_review(student_id, week, topic, remembered, *, today=None):
@@ -267,6 +279,7 @@ def rate_review(student_id, week, topic, remembered, *, today=None):
             "UPDATE study_cards SET stage=?, due=? WHERE student_id=? AND week=? AND topic=?",
             (stage, due, *key),
         )
+        conn.execute("UPDATE roadmaps SET updated_at=? WHERE student_id=?", (_now(), student_id))
 
 
 def get_completed_topics(student_id: str) -> list[dict]:
