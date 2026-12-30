@@ -7,6 +7,7 @@ from pathlib import Path
 import streamlit as st
 
 import agent
+import desktop_component
 import memory
 import study
 from roadmap_pdf import generate_pdf
@@ -148,7 +149,7 @@ def notes(sid, key, cards):
     with st.expander("My notes", icon=":material/edit_note:"):
         st.text_area("Write an example or a question", value=cards.get(key, {}).get("note", ""),
                      key=widget, on_change=save_note, args=(sid, key, widget), max_chars=4000,
-                     help="Notes stay in this plan on this installation.")
+                     help="Notes sync with your other devices when this desktop is connected.")
         st.caption("Saved when you leave the text box.")
 
 
@@ -334,6 +335,12 @@ def coach_view(sid, focus):
         ])
         if st.button("Apply to upcoming weeks"):
             revise(sid, request)
+        history = memory.get_roadmap(sid).get("_sync_history", [])
+        if history:
+            st.caption("Plan changes across devices")
+            labels = {"practice": "Extra practice", "simpler": "Simpler steps", "challenge": "Harder challenge"}
+            for entry in history[:10]:
+                st.text(f'{entry["date"]} · {labels[entry["mode"]]} · {entry["count"]} weeks')
         for row in memory.get_feedback_history(sid):
             st.text(f'{row["timestamp"][:10]} · {row["feedback"]}')
 
@@ -375,6 +382,7 @@ def workspace(sid):
         today(sid, plan, items, done, cards, focus, due)
 
 
+desktop_component.mount()
 switcher()
 if ss.active:
     workspace(ss.active)

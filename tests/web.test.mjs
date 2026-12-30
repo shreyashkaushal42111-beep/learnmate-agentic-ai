@@ -34,7 +34,7 @@ test("Google sign-in and linking use separate SDK operations and guard the curre
     export const linkWithPopup=(...args)=>["link",...args];
     export let browserSessionPersistence, signInWithEmailAndPassword,
       createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged,
-      doc, collection, getDocsFromServer, onSnapshot, FieldPath, deleteField, serverTimestamp, updateDoc, setDoc, runTransaction;
+      doc, collection, getDocFromServer, getDocsFromServer, onSnapshot, FieldPath, deleteField, serverTimestamp, updateDoc, setDoc, runTransaction;
   `;
   const url="data:text/javascript,"+encodeURIComponent(sdk);
   const hooks=registerHooks({

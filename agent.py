@@ -1,6 +1,7 @@
 """Offline skill placement, study planning and coaching."""
 
 import re
+from datetime import date
 
 import memory
 import study
@@ -193,6 +194,8 @@ def revise_roadmap(student_id, feedback):
         tasks = practice_options(topic, card)
         week["hands_on_task"] = tasks[mode]
     plan["_revision_note"] = f"Updated project tasks for {len(weeks)} unfinished weeks."
+    plan["_sync_history"] = [dict(date=date.today().isoformat(), mode=mode, count=len(weeks)),
+                             *plan.get("_sync_history", [])][:100]
     memory.save_roadmap(student_id, plan, feedback=feedback)
     return plan
 

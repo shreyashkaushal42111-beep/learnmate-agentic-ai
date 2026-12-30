@@ -12,9 +12,19 @@ LearnMate turns a project goal into an eight-week study plan. Choose a starting 
 
 **Already using a password?** Log in as usual, open **Account** and choose **Link Google**. Choose your own Google account. It will have access to your existing plans without copying them. If Google already belongs to a different LearnMate account, the workspaces stay separate. **Forgot password?** sends a reset link for email accounts.
 
-You can also start as a guest. Guest data stays in this browser and is lost if you clear site data. The local Streamlit app uses a separate database. You can download your roadmap as a PDF from **Plan**.
+You can also start as a guest. Guest data stays in this browser and is lost if you clear site data. You can download your roadmap as a PDF from **Plan**.
 
-## Move desktop plans into your account
+## Sync the desktop app with your phone
+
+1. [Start the desktop app](#start-locally) and open [LearnMate on localhost](http://localhost:8501/). Choose **Connect Google** on a trusted personal computer.
+2. Check the Google account and the number of local plans. Choose **Enable sync** once. This links the whole SQLite workspace to one account, so only connect a database containing your own plans.
+3. Open the [web app](https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/) on your phone and sign in with that same account. Find your plans in **My plans**. Previously imported plans keep their IDs and progress.
+
+While connected, both apps automatically exchange new plans, lesson notes, progress, review schedules, session lengths and exercise changes. The desktop saves locally when offline and catches up when you reconnect or reopen the app. Wait for **Synced** before switching devices. No repeated file imports are needed.
+
+The desktop remembers your sign-in in that browser. **Sign out** pauses sync and leaves the local copy on the computer. Clearing browser data or switching browsers requires signing in again. Use a separate database for another learner.
+
+### Optional manual transfer
 
 From the desktop project directory, export a private snapshot to a new file outside the repository.
 
@@ -26,7 +36,7 @@ Sign in to the live app and open **Account → Import desktop plans**. Select yo
 
 The snapshot includes original weeks, custom topics, exercises, project details, feedback, notes and progress. Find imported plans under **My plans** and read their notes under **Review**. Older versions without a session length default to 30 minutes. Previously completed topics without a review date remain complete without adding overdue reminders.
 
-This is a one-time transfer. Future edits in the web app sync across devices. The original SQLite file stays local. Keep the export private and remove it after verification.
+The file is a one-time snapshot. To keep the desktop in sync, follow the connection steps above. Keep the export private and remove it after verification.
 
 ## Start locally
 
@@ -39,10 +49,10 @@ python -m venv .venv
 # macOS or Linux
 # source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m streamlit run app.py --server.address 127.0.0.1
+python -m streamlit run app.py --server.address 127.0.0.1 --browser.serverAddress localhost
 ```
 
-Open [LearnMate](http://127.0.0.1:8501/). On Windows, double-click **Start LearnMate.cmd** after installing the dependencies. Planning, assessment, coaching and review all run on your device without API keys or external inference. Reference links open external resources.
+Open [LearnMate](http://localhost:8501/). On Windows, double-click **Start LearnMate.cmd** after installing the dependencies. Planning, assessment, coaching and review all run on your device without API keys or external inference. Reference links open external resources.
 
 ## Learn and practise
 
@@ -69,6 +79,7 @@ The local app is a personal workspace. Anyone with access to the same running in
 | File | Responsibility |
 | --- | --- |
 | `app.py`, `style.css` | Streamlit interface and responsive layout |
+| `desktop_component.py`, `desktop_client.js`, `desktop_sync.py` | Google sign-in on localhost, live snapshots and SQLite reconciliation |
 | `study.py` | Session timing, plan structure, topic lookup and review queues |
 | `data/courses.json`, `data/lessons.json` | Ordered subjects, projects and lesson cards keyed by topic title |
 | `agent.py` | Placement, coaching and project adjustments |

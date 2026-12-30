@@ -6,7 +6,7 @@ import {
   GoogleAuthProvider, browserPopupRedirectResolver, signInWithPopup, linkWithPopup
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {
-  getFirestore, doc, collection, getDocsFromServer, onSnapshot, FieldPath, deleteField, serverTimestamp,
+  getFirestore, doc, collection, getDocFromServer, getDocsFromServer, onSnapshot, FieldPath, deleteField, serverTimestamp,
   updateDoc, setDoc, runTransaction
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
