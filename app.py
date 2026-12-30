@@ -147,7 +147,8 @@ def save_note(sid, key, widget):
 def notes(sid, key, cards):
     widget = f"notes:{sid}:{key}"
     with st.expander("My notes", icon=":material/edit_note:"):
-        st.text_area("Write an example or a question", value=cards.get(key, {}).get("note", ""),
+        ss.setdefault(widget, cards.get(key, {}).get("note", ""))
+        st.text_area("Write an example or a question",
                      key=widget, on_change=save_note, args=(sid, key, widget), max_chars=4000,
                      help="Notes sync with your other devices when this desktop is connected.")
         st.caption("Saved when you leave the text box.")
@@ -238,7 +239,9 @@ def plan_view(sid, plan, items, done, current):
         st.info("No matching weeks. Try a shorter topic name.")
     with st.expander("Session length"):
         minutes = plan.get("minutes", 30)
-        target = st.selectbox("Minutes per topic", study.TIMES, index=study.TIMES.index(minutes), key=f"pace:{sid}")
+        # A saved change from another device should also refresh an open selector.
+        target = st.selectbox("Minutes per topic", study.TIMES, index=study.TIMES.index(minutes),
+                              key=f"pace:{sid}:{minutes}")
         if st.button("Save study time", disabled=target == minutes):
             memory.change_minutes(sid, target)
             st.rerun()

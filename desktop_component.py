@@ -56,9 +56,7 @@ def _apply():
                 widget = f"notes:{sid}:{key}"
                 if widget in state and state[widget] != values["note"]:
                     state[widget] = values["note"]
-            state.pop(f"pace:{sid}", None)
             state.pop("notice", None)
-            state.pop("revealed", None)
             state["revealed"] = None
     except (ValueError, KeyError, TypeError, OSError, sqlite3.Error):
         state["sync_error"] = True

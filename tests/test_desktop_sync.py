@@ -114,6 +114,21 @@ class SyncTests(unittest.TestCase):
         self.deliver(self.web, 3)
         self.clean()
 
+    def test_open_desktop_schedule_follows_phone(self):
+        from streamlit.testing.v1 import AppTest
+
+        self.deliver(self.web, pair=True)
+        ui = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=15)
+        ui.session_state["active"] = self.web["id"]
+        ui.session_state["view"] = "Plan"
+        for version, minutes in enumerate((30, 45, 30), 1):
+            self.deliver(dict(self.web, minutes=minutes), version)
+            ui.run()
+            self.assertFalse(ui.exception)
+            selector = next(w for w in ui.selectbox if w.label == "Minutes per topic")
+            self.assertEqual(selector.value, minutes)
+            self.assertTrue(next(b for b in ui.button if b.label == "Save study time").disabled)
+
     def test_coaching_progress_and_rollback_on_invalid_documents(self):
         bad = deepcopy(self.web)
         bad["notes"]["9:nonsense"] = "unknown"
