@@ -1,5 +1,6 @@
+import {createTutor} from "./tutor.js";
 import {mountTimer} from "./focus.js";
-import {weekProgress,lessons,title,complete,review,revise,adjustment,answer,dateKey} from "./study.js";
+import {weekProgress,lessons,title,complete,review,revise,dateKey} from "./study.js";
 import {planPDF} from "./pdf.js";
 import {accounts} from "./account.js";
 import {changes, readPlan} from "./sync.js";
@@ -11,8 +12,8 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 const options=(values,value)=>values.map(x=>'<option value="'+safe(x)+'" '+(x===value?"selected":"")+'>'+safe(cap(x))+'</option>').join("");
 const button=(event,label,cls="",attrs="")=>'<button type="button" data-act="'+event+'" class="'+cls+'" '+attrs+'>'+safe(label)+'</button>';
 const labels={practice:"More hands-on projects",simpler:"Simpler steps",challenge:"A harder challenge"};
-const pages=["Today","Plan","Review","Coach"];
-let stopTimer, catalog, plan, rows, view="Today", focus, revealed=false, undo, messages=[], pending="", feedback="";
+const pages=["Today","Plan","Review","AI Tutor"];
+let stopTimer, catalog, plan, rows, view="Today", focus, revealed=false, undo, feedback="", tutor, tutorRoot;
 let store={plans:[],active:null},account;
 const draft={subject:"",level:"beginner",minutes:30,project:"",name:"",answers:[]};
 
@@ -30,7 +31,8 @@ function save(delay=false) {
 function open(id) {
   plan=store.plans.find(p=>p.id===id);
   rows=plan?lessons(catalog,plan):[];
-  focus=null; messages=[]; pending=""; feedback=""; undo=null;
+  tutor?.dispose();tutor=null;tutorRoot=null;
+  focus=null;feedback="";undo=null;
   store.active=plan?.id??null;
   view="Today"; revealed=false;
   $("#plans").hidden=!store.plans.length;
@@ -139,7 +141,7 @@ function today() {
       ${weekly()}
       <section class="card stack project"><div><small>Project milestone</small><h3>${safe(plan.project)}</h3></div>
       <div><small>Week ${row.week}</small>${safe(plan.tasks[row.week]||row.task)}</div>
-      ${button("coach","Ask the coach")}
+      ${button("coach","Ask AI tutor")}
       <div class="recall"><small>Further reading</small>${catalog.subjects[plan.subject].guides.map(([name,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">'+safe(name)+' ↗</a>').join(" &nbsp; · &nbsp; ")}</div>
     </section></aside></div>`;
 }
@@ -182,14 +184,14 @@ function reviewView(){
     ${noted.length?noted.map(r=>`<details class="card saved-note"><summary>Week ${r.week} · ${safe(r.name)}</summary><p class="note">${safe(plan.notes[r.id])}</p>${studyBtn(r)}</details>`).join(""):'<p>Save notes under a lesson to find them here.</p>'}<p id="no-notes" hidden>No notes match your search.</p></div>`;
 }
 
+function tutorData(){
+  return {id:plan.id,subject:plan.subject,level:plan.level,project:plan.project,focus:active().id,
+    resources:[plan.desktop?.resources,plan.desktop?.revision].filter(Boolean).join("\n"),
+    rows:rows.map(r=>({...r,done:!!plan.done[r.id],note:plan.notes[r.id]||"",task:plan.tasks[r.week]||r.task}))};
+}
+
 function coachView(){
-  const row=active();
-  return `<section class="card stack"><div><small>Week ${row.week} · ${safe(row.name)}</small><h2>Study coach</h2>
-    <p>Ask about your lessons, practice tasks or progress. Answers come from your saved plan.</p></div>
-    <div class="messages" role="log">${messages.map(([who,text])=>'<div class="'+who+'">'+safe(text)+'</div>').join("")||"Ask a question or choose a prompt below."}</div>
-    <div class="prompts">${["Explain this topic","Give me practice","What should I study next?"].map(s=>button("prompt",s,"minor")).join("")}</div>
-    <form id="ask" class="line"><input aria-label="Study question" required maxlength="1800" placeholder="Ask about your plan…" autocomplete="off"><button class="primary">Ask</button></form>
-    ${pending?'<div class="tint stack"><strong>Apply to unfinished weeks? '+labels[pending]+'</strong><div class="choices">'+button("apply","Update tasks","primary")+button("cancel","Keep current plan")+'</div></div>':""}</section>
+  return `<section id="ai-tutor"></section>
     <details class="card adjust"><summary>Adjust my plan</summary>
       <p>Only unfinished weeks change. Completed topics and notes stay saved.</p>
       <div class="line"><select id="mode" aria-label="Adjust practice">${Object.entries(labels).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join("")}</select>
@@ -203,7 +205,7 @@ function draw(){
   app.innerHTML=`${dashboard()}
     <nav aria-label="Workspace" class="choices">${pages.map(p=>button("tab",p,"",'aria-pressed="'+(p===view)+'"')).join("")}</nav>
     ${feedback?'<p role="status" class="tint">'+safe(feedback)+'</p>':""}
-    ${({Today:today,Plan:planView,Review:reviewView,Coach:coachView})[view]()}`;
+    ${({Today:today,Plan:planView,Review:reviewView,"AI Tutor":coachView})[view]()}`;
   feedback="";
   if($("#clock"))stopTimer=mountTimer($("#clock"),plan.id,plan.minutes);
   if($("#note")) $("#note").oninput=e=>{plan.notes[active().id]=e.target.value;save(true)};
@@ -227,19 +229,14 @@ function draw(){
     }
     $("#no-notes").hidden=matches>0;
   };
-  if($("#ask")){
-    $("#ask").onsubmit=e=>{e.preventDefault();ask($("#ask input").value)};
-    $(".messages").scrollTop=$(".messages").scrollHeight;
+  if($("#ai-tutor")){
+    const data=tutorData();
+    if(!tutor){
+      tutorRoot=document.createElement("div");
+      tutor=createTutor(tutorRoot,data);
+    }else tutor.update(data);
+    $("#ai-tutor").append(tutorRoot);
   }
-}
-
-function ask(value){
-  const q=value.trim();
-  if(!q) return;
-  messages.push(["user",q]);
-  pending=adjustment(q);
-  if(!pending) messages.push(["reply",answer(plan,rows,active(),q)]);
-  draw(); $("#ask input").focus();
 }
 
 $("#plans").onclick=()=>{
@@ -312,7 +309,7 @@ document.addEventListener("click",e=>{
     }
     return;
   }
-  if(action==="prompt"){ask(b.textContent);return;}
+
   if(action==="pdf"){
     const url=URL.createObjectURL(new Blob([planPDF(plan,rows)],{type:"application/pdf"}));
     const link=document.createElement("a");
@@ -322,7 +319,7 @@ document.addEventListener("click",e=>{
   }
   if(action==="reveal"){revealed=true;draw();return;}
   if(action==="tab")view=b.textContent;
-  if(action==="coach")view="Coach";
+  if(action==="coach")view="AI Tutor";
   if(action==="reviews")view="Review";
   if(action==="finish"){undo=active();complete(plan,undo.id,true);focus=null;}
   else if(action==="undo"&&undo){complete(plan,undo.id,false);focus=undo.id;undo=null;}
@@ -332,12 +329,12 @@ document.addEventListener("click",e=>{
     const row=due()[0];
     if(row)review(plan.done[row.id],action==="knew",catalog.intervals);
   }
-  if(action==="apply"||action==="adjust"){
-    const n=revise(catalog,plan,rows,action==="apply"?pending:$("#mode").value);
+  if(action==="adjust"){
+    const n=revise(catalog,plan,rows,$("#mode").value);
     feedback=n?"Updated project tasks for "+n+" unfinished weeks.":"You have completed every week.";
-    pending="";
+
   }
-  if(action==="cancel")pending="";
+
   revealed=false;
   save();draw();
   if(["study","next","finish","undo","coach","reviews"].includes(action))window.scrollTo(0,0);
@@ -361,7 +358,8 @@ function resetWorkspace(signedIn){
   store=signedIn?{plans:[],active:null}:guest();
   if(!signedIn){open(store.active);return;}
   stopTimer?.();stopTimer=null;
-  plan=null;rows=[];messages=[];undo=null;focus=null;pending="";feedback="";
+  tutor?.dispose();tutor=null;tutorRoot=null;
+  plan=null;rows=[];undo=null;focus=null;feedback="";
   $("#plans").hidden=true;
   app.innerHTML="<h1>Your study space</h1><p>Waiting for your account data…</p>";
 }
@@ -381,21 +379,22 @@ function displayPlans(items,first){
   const oldTopic=active().id;
   plan=items.find(p=>p.id===previous.id);
   if(!changes(previous,plan).length)return;
+  if(view==="AI Tutor"&&tutor){tutor.update(tutorData());return;}
   // Keep a learner on the same lesson while a second device marks it complete.
   if(editing)focus=oldTopic;
   const input=document.activeElement;
   const caret=input.selectionStart;
-  const question=$("#ask input")?.value;
+
   const filter=$("#search")?.value;
   const noteFilter=$("#find-note")?.value;
   revealed=false;undo=null;
   draw();
   if(editing && $("#note"))$("#note").closest("details").open=true;
-  if(question && $("#ask input"))$("#ask input").value=question;
+
   if(filter && $("#search")){$("#search").value=filter;$("#search").dispatchEvent(new Event("input"));}
   if(noteFilter && $("#find-note")){$("#find-note").value=noteFilter;$("#find-note").dispatchEvent(new Event("input"));}
   if(caret!=null && !input.isConnected){
-    const replacement=$("#note") || $("#ask input") || $("#search") || $("#find-note");
+    const replacement=$("#note") || $("#search") || $("#find-note");
     replacement?.focus({preventScroll:true});
     replacement?.setSelectionRange(caret,caret);
   }

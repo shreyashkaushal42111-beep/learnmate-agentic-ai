@@ -42,15 +42,18 @@ def catalog():
 def build(target):
     target.mkdir(parents=True, exist_ok=True)
     client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js",
-              "google.svg", "focus.js", "focus.css", "dashboard.css")
+              "google.svg", "focus.js", "focus.css", "dashboard.css", "tutor.js", "tutor.css")
     artwork = ("book.svg", "logo.svg", "horizon.svg")
-    safe = {*client, *artwork, "catalog.json"}
+    runtime = ("wllama.js", "wllama.wasm", "NOTICE.txt", "model.json")
+    safe = {*client, *artwork, *runtime, "catalog.json"}
     if any(f.name not in safe or f.is_symlink() for f in target.iterdir()):
         raise ValueError("Use an empty directory for the site build")
     for name in client:
         shutil.copyfile(ROOT / "web" / name, target / name)
     for name in artwork:
         shutil.copyfile(ROOT / name, target / name)
+    for name in runtime:
+        shutil.copyfile(ROOT / "static" / name, target / name)
     data = catalog()
     (target / "catalog.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Exported {len(data['subjects'])} subjects and {len(data['lessons'])} lessons.")

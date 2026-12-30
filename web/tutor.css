@@ -1,0 +1,45 @@
+.tutor,.tutor *{box-sizing:border-box}
+.tutor{display:flex;flex-direction:column;gap:14px;padding:24px;border:1px solid #d8e3dc;border-radius:21px;background:#fff;color:#162e31;font:400 16px/1.55 'Segoe UI',system-ui,sans-serif;box-shadow:0 5px 18px #123e3509}
+.tutor [hidden],.tutor .tu-state:empty{display:none!important}
+.tutor h2{font-size:26px;letter-spacing:-.035em;margin:0;padding:0;line-height:1.22}
+.tu-top,.tu-actions,.tu-prompts,.tu-setup,.tu-tools,.tu-tools label,.tutor form{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.tu-top,.tu-setup{justify-content:space-between}
+.tu-topic{color:#15745f;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.tutor button,.tutor select{width:auto;cursor:pointer;border:1px solid #cddcd6;background:white;color:#184c45;padding:8px 13px;min-height:40px;font:600 14px/1.4 'Segoe UI',system-ui,sans-serif;border-radius:12px}
+.tutor button:hover,.tutor select:hover{background:#e9f6f1}
+.tutor :is(select,button,textarea,input):focus-visible{outline:3px solid #40a991;outline-offset:2px}
+.tutor button:disabled{cursor:wait;opacity:.5}
+.tu-tools{color:#506764;font-size:13px;gap:16px}
+.tu-tools label{font-weight:650;color:#2c5047;cursor:pointer;gap:7px}
+.tu-tools input{width:17px;height:17px;min-height:auto;margin:0;accent-color:#106858}
+.tu-log{background:#f4f7f6;padding:17px 16px;min-height:164px;max-height:clamp(280px,48vh,550px);overflow:auto;scrollbar-width:thin;border-radius:18px;overscroll-behavior:contain}
+.tu-intro{max-width:490px;margin:26px auto;text-align:center;font-size:16px;font-weight:500;line-height:1.65;color:#355b54}
+.tu-bubble{width:fit-content;max-width:91%;border-radius:16px;margin-bottom:12px;padding:12px 16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.tu-answer{background:white;border:1px solid #dae6e0;border-bottom-left-radius:4px}
+.tu-user{border-bottom-right-radius:4px;margin-left:auto;color:white;background:#135e52}
+.tu-answer pre{background:#193536;color:#f4faf8;border-radius:10px;overflow-x:auto;padding:14px;max-width:100%;white-space:pre;font-size:14px}
+.tu-source{display:block;margin:10px 0 0;font:600 12px/1.45 'Segoe UI',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#496760}
+.tu-prompts{gap:7px}
+.tu-prompts button{background:#edf6f0;color:#1c5c49;border:none;font-size:13px;min-height:37px}
+.tutor form{flex-wrap:nowrap;align-items:stretch;margin:0}
+.tutor textarea{display:block;flex:1;min-width:0;min-height:60px;max-height:175px;width:100%;resize:vertical;background:white;font:400 16px/1.45 'Segoe UI',system-ui,sans-serif;padding:12px;margin:0;color:#163731;border:1px solid #b9d1c8;border-radius:14px}
+.tutor .tu-send{background:#106858;color:#fff;border:none;min-width:85px}
+.tutor .tu-send:hover{background:#124c42}
+.tu-setup{background:#f2f0fa;color:#504678;border-radius:13px;padding:11px 14px;font-size:14px}
+.tu-model{flex:1 1 215px}
+.tutor .tu-install{color:#fff;background:#60578e;border-color:transparent}
+.tutor .tu-install:hover{background:#50457d}
+.tu-state{color:#335b50;font-size:14px;font-weight:650}
+.tu-hint{font-size:12.5px;line-height:1.45;color:#526763}
+@media(max-width:580px){
+ .tutor{padding:14px;gap:11px;border-radius:17px}
+ .tu-log{padding:11px 9px;min-height:120px}
+ .tu-intro{font-size:15px;margin:12px auto}
+ .tutor .tu-send{min-width:60px}
+ .tu-bubble{max-width:97%;font-size:15px;padding:10px 12px}
+ .tu-tools{gap:10px}.tu-actions{gap:6px}
+ .tutor :is(select,button){padding:7px 10px}
+ .tutor .tu-prompts button{font-size:12px}
+ .tutor select{font-size:15px}
+ .tu-setup{padding:10px 12px}
+}

@@ -16,3 +16,4 @@ learnmate.db
 # Streamlit
 .streamlit/secrets.toml
 _site/
+static/weights/

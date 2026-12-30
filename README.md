@@ -61,7 +61,15 @@ The dashboard shows the current week, course completion and topics finished in e
 - **Today** opens the next unfinished topic. Study the explanation, try the activity and compare your answer with the example. Notes save when you leave the text box.
 - **Plan** lets you search weeks, open a specific lesson, check or undo progress and download a PDF of your current roadmap.
 - **Review** shows your notebook and recall cards. Finishing a topic schedules the first review for tomorrow. A successful review schedules another after three days, then seven days. A missed card returns the next day. Ratings are self-assessments.
-- **Coach** looks up lessons in your saved plan, suggests practice and identifies your next step. Confirm changes before applying them to unfinished project tasks.
+- **AI Tutor** answers in English or Hindi. Choose **Auto language** for English, Hindi or Hinglish questions. Open **Adjust my plan** to change unfinished project tasks yourself.
+
+### Ask a study question
+
+Open a plan and choose **AI Tutor → Enable AI**. The first setup downloads about 533 MB of model weights per browser and site. Use Wi-Fi and keep the tab open. Each verified piece is cached where storage permits. Reopening after clearing site data may require a fresh download. The first answer can take a little longer on a phone or a device without a supported GPU.
+
+Try “Explain my notes using a new example”, “मेरे नोट्स के हिसाब से यह कैसे काम करता है?” or “What is a weighted average?”. You can ask follow-up questions, pause generation with **Stop**, or choose **Clear chat**. Turn **Use notes** off to start a fresh conversation without lesson notes. Progress and next-step questions work without downloading a model.
+
+The tutor uses [Qwen3.5 0.8B](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF) locally through [Wllama](https://github.com/ngxson/wllama). It selects relevant excerpts from the open plan, including up to three short notes. Questions and chat history are never sent to an AI service or stored in the synced plan. Your signed-in plans and notes still sync as usual. Changing plans or signing out clears the conversation. The AI can make mistakes, especially on complex topics. Verify important answers with course materials.
 - **My plans** opens saved profiles or starts another plan. A short identifier distinguishes profiles with the same name.
 
 There are 140 lessons across Frontend Development, Data Science, UI/UX Design, Cloud Computing and Cybersecurity. Each subject has beginner, intermediate and advanced plans. The weekly structure is a guide. Each topic can take more than one session.
@@ -85,6 +93,7 @@ The local app is a personal workspace. Anyone with access to the same running in
 | `study.py` | Session timing, plan structure, topic lookup and review queues |
 | `data/courses.json`, `data/lessons.json` | Ordered subjects, projects and lesson cards keyed by topic title |
 | `agent.py` | Placement, coaching and project adjustments |
+| `web/tutor.js`, `web/tutor.css`, `static/` | Shared bilingual tutor, note selection, model verification and browser inference |
 | `memory.py`, `roadmap_pdf.py` | Local progress, notes, review scheduling and PDF downloads |
 | `build_site.py`, `web/` | Browser app and public curriculum export for GitHub Pages |
 | `web/account.js`, `web/cloud.js`, `web/sync.js` | Sign-in, account switching, selective imports and per-plan sync |

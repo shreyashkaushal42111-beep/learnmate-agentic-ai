@@ -6,6 +6,7 @@ import {googleMessage} from "../_site/account.js";
 import {answer, lessons, complete, review, revise, adjustment} from "../_site/study.js";
 import {planPDF} from "../_site/pdf.js";
 import {remainingTime} from "../_site/focus.js";
+import {retrieve, promptFor, languageFor, directAnswer, calculate} from "../_site/tutor.js";
 import {weekProgress} from "../_site/study.js";
 import {readPlan,changes,guestCandidates,syncQueue,desktopPlans,comparePlans} from "../_site/sync.js";
 
@@ -16,7 +17,7 @@ const create=(subject,level,project)=>({
 });
 
 test("Only the browser app and public data are published",()=>{
-  assert.deepEqual(fs.readdirSync(site).sort(),["account.js","app.css","app.js","book.svg","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","logo.svg","pdf.js","study.js","sync.js"]);
+  assert.deepEqual(fs.readdirSync(site).sort(),["NOTICE.txt","account.js","app.css","app.js","book.svg","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","logo.svg","model.json","pdf.js","study.js","sync.js","tutor.css","tutor.js","wllama.js","wllama.wasm"]);
   assert.equal(Object.keys(catalog.lessons).length,140);
   assert.deepEqual(catalog.times["30"],[10,15,5]);
 });
@@ -271,4 +272,73 @@ test("An interrupted save can retry and a signed-out queue cannot send data",asy
   q.close();
   q.save(sample());
   assert.equal(sent.length,2);
+});
+const examplePlan={
+  id:"private-id",name:"Personal name",email:"hidden@example.invalid",focus:"1",
+  subject:"Web development",project:"Library",level:"beginner",resources:"Read the class workbook",
+  rows:[
+    {id:"1",week:1,name:"HTML",topic:"Hypertext links",intro:"Page links",practice:"Link two pages",note:"A blue button renews the book.",done:true},
+    {id:"2",week:2,name:"Flexbox",topic:"CSS Flexbox",intro:"Layout",practice:"Align cards",note:"Use justify-content to centre cards."},
+    {id:"3",week:3,name:"Forms",topic:"Labels",note:"Never include this unrelated note."}
+  ]
+};
+
+test("Tutor detects Hindi, Hinglish, English and explicit language switches",()=>{
+  assert.equal(languageFor("इसे कैसे हल करें?"),"Hindi");
+  assert.equal(languageFor("bhai loops kaise kaam karte hai?"),"Hindi");
+  assert.equal(languageFor("और बताओ","English"),"English");
+  assert.equal(languageFor("one more","Auto","Hindi"),"Hindi");
+  assert.equal(languageFor("Show me a loop"),"English");
+});
+
+test("Tutor uses active plan, matching lesson notes and the two latest turns only",()=>{
+  const q="How do I centre cards using Flexbox?", info=retrieve(examplePlan,q);
+  assert.equal(info.target.id,"2");
+  const chat=promptFor(examplePlan,info,q,"English",["OLD","RECENT","NEW"].map(question=>({question,answer:"A"})));
+  const payload=JSON.stringify(chat);
+  assert.match(payload,/justify-content/);
+  assert.match(payload,/RECENT/);
+  assert.doesNotMatch(payload,/OLD|private-id|Personal name|hidden@|Never include/);
+  const off=retrieve(examplePlan,q,false);
+  assert.deepEqual(off.notes,[]);
+  assert.doesNotMatch(JSON.stringify(promptFor(examplePlan,off,q,"English")),/justify-content|blue button/);
+});
+
+test("Off-course questions do not inherit unrelated personal details",()=>{
+  const q="Explain gravity with an example";
+  const message=promptFor(examplePlan,retrieve(examplePlan,q),q,"English").at(-1).content;
+  assert.match(message,/gravity/);
+  assert.doesNotMatch(message,/blue button|Flexbox|workbook|Library/);
+});
+
+test("Current lesson beats a keyword used only as an example, and explicit weeks work",()=>{
+  const info=retrieve(examplePlan,"Explain the current lesson with a short Flexbox example.");
+  assert.equal(info.target.name,"HTML");
+  assert.deepEqual(info.notes.map(n=>n.lesson),["HTML"]);
+  assert.equal(retrieve(examplePlan,"What is week 3 about?").target.name,"Forms");
+  assert.equal(retrieve(examplePlan,"इस पाठ को समझाओ").target.name,"HTML");
+});
+
+test("Exact progress and next lessons work even before model download",()=>{
+  const info=retrieve(examplePlan,"progress");
+  assert.match(directAnswer("मेरी प्रगति क्या है?",info,"Hindi",true),/3 में से 1/);
+  assert.match(directAnswer("What's next?",info,"English",true),/Flexbox/);
+  assert.match(directAnswer("Show my notes",info,"English",false),/Turn on Use notes/);
+});
+
+test("Tutor evaluates fractions, decimals and percentages with exact arithmetic",()=>{
+  assert.match(calculate("What is half of 3/4? Show an example."),/3\/8/);
+  assert.match(calculate("३\/४ का आधा कितना है?","Hindi"),/3\/8/);
+  assert.match(calculate("18% of 150"),/= 27/);
+  assert.match(calculate("2*(3+0.25)"),/= 13\/2/);
+  assert.match(calculate("1/0"),/undefined/);
+  assert.equal(calculate("2+2; alert(42)"),"");
+});
+
+test("Browser assets contain verified model metadata but no model weights",()=>{
+  const hashes=JSON.parse(fs.readFileSync(new URL("model.json",site)));
+  assert.equal(hashes.length,64);
+  assert.ok(hashes.every(x=>/^[a-f0-9]{64}$/.test(x)));
+  assert.equal(new Set(hashes).size,64);
+  assert.equal(fs.existsSync(new URL("weights",site)),false);
 });

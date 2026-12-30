@@ -29,7 +29,6 @@ st.html("<style>" + stylesheet() + "</style>")
 ss = st.session_state
 if "active" not in ss:
     ss.active = memory.latest_plan()
-ss.setdefault("chat", [])
 ss.setdefault("view", "Today")
 ss.setdefault("focus", None)
 ss.setdefault("revealed", None)
@@ -41,8 +40,8 @@ def box(label, content, css="", tag="p"):
 
 
 def activate(sid):
-    ss.update(active=sid, view="Today", focus=None, chat=[], revealed=None)
-    for key in ("placement", "notice", "suggestion", "show_history", "pending_feedback"):
+    ss.update(active=sid, view="Today", focus=None, revealed=None)
+    for key in ("placement", "notice", "suggestion", "show_history", "revision_status"):
         ss.pop(key, None)
 
 
@@ -272,7 +271,7 @@ def today(sid, plan, items, done, cards, focus, due):
         with st.container(key="aside"):
             box("Project milestone", plan.get("final_project") or "Final project", tag="h3")
             box(f"Week {focus[0]}", items[focus].get("hands_on_task") or "Apply this topic to your project.")
-            st.button("Ask the coach", icon=":material/forum:", on_click=go, args=("Coach", focus), width="stretch")
+            st.button("Ask AI tutor", icon=":material/forum:", on_click=go, args=("AI Tutor", focus), width="stretch")
             guides = study.GUIDES.get(plan["domain"], [])
             if guides:
                 box("Further reading", "", "rule")
@@ -365,45 +364,32 @@ def revise(sid, text):
     except ValueError as exc:
         st.error(str(exc))
     else:
-        ss.chat.append({"role": "assistant", "content": change["_revision_note"]})
-        ss.pop("pending_feedback", None)
+        ss["revision_status"] = change["_revision_note"]
         st.rerun()
 
 
-def coach_view(sid, focus):
-    with st.container(key="dialog"):
-        box(f"Week {focus[0]} · {study.title(focus[1])}", "Study coach", tag="h2")
-        st.caption("Ask about your lessons, practice tasks or progress. Answers come from your saved plan.")
-        with st.container(height=245, autoscroll=True):
-            if not ss.chat:
-                st.write("Ask about this lesson or choose a prompt below.")
-            for message in ss.chat:
-                with st.chat_message(message["role"]):
-                    st.markdown(message["content"])
-        options = ["Explain this topic", "Give me practice", "What should I study next?"]
-        with st.container(horizontal=True):
-            selected = [option for option in options if st.button(option)]
-        q = st.chat_input("Ask about a topic or your study plan", max_chars=1800)
-        if q or selected:
-            question = (q or selected[0]).strip()
-            if question:
-                if any(x in question.lower() for x in (
-                    "too easy", "too hard", "too fast", "too slow", "more practice", "more projects",
-                    "more hands-on", "more hands on", "revise my", "change my plan", "more challenging",
-                )):
-                    ss.chat.append({"role": "user", "content": question})
-                    ss.pending_feedback = question
-                else:
-                    reply = agent.answer_question(sid, question, focus)
-                    ss.chat.extend([{"role": "user", "content": question}, {"role": "assistant", "content": reply}])
-                st.rerun()
-        if ss.get("pending_feedback"):
-            st.write("Apply this request to unfinished project tasks?")
-            st.text(ss.pending_feedback)
-            confirm, cancel = st.columns(2)
-            if confirm.button("Update tasks", type="primary"):
-                revise(sid, ss.pending_feedback)
-            cancel.button("Keep current plan", on_click=lambda: ss.pop("pending_feedback", None))
+def coach_view(sid, focus, plan, items, done, cards):
+    # Only the active plan enters the tutor. Omit profile, sign-in and database details.
+    lessons = []
+    for key, week in items.items():
+        index, topic = key
+        card = study.lesson(topic, week)
+        lessons.append(dict(id=len(lessons)+1, week=index, topic=topic, name=study.title(topic),
+                            done=key in done, note=cards.get(key, {}).get("note", ""),
+                            intro=card["intro"], practice=card["practice"], question=card["question"],
+                            task=week.get("hands_on_task", "")))
+    data = dict(id=sid, subject=plan["domain"], level=plan["level"], project=plan.get("final_project", ""),
+                rows=lessons, focus=list(items).index(focus)+1,
+                installed=all((ROOT / "static" / "weights" / f"{i}.bin").is_file() for i in range(64)),
+                resources="\n".join(filter(None, (plan.get("resources_note"), plan.get("_revision_note")))))
+    web = ROOT / "web"
+    tutor = st.components.v2.component(
+        "learnmate_tutor", html='<div class="tutor-mount"></div>',
+        js=(web / "tutor.js").read_text("utf-8"), css=(web / "tutor.css").read_text("utf-8"),
+    )
+    tutor(key=f"ai-tutor:{sid}", data=data)
+    if ss.get("revision_status"):
+        st.success(ss.pop("revision_status"))
     with st.expander("Adjust my plan"):
         st.caption("Only unfinished weeks change. Completed topics and notes stay saved.")
         request = st.selectbox("Change the practice level", [
@@ -448,14 +434,14 @@ def workspace(sid):
        <div class="summary"><span>{len(done)} of {len(items)} topics</span><b>{pct}%</b></div>
        <progress aria-label="Topics completed" value="{len(done)}" max="{len(items)}"></progress>
        </div></section>""")
-    st.segmented_control("Workspace", ["Today", "Plan", "Review", "Coach"], required=True,
+    st.segmented_control("Workspace", ["Today", "Plan", "Review", "AI Tutor"], required=True,
                          label_visibility="collapsed", key="view", width="stretch")
     if ss.view == "Plan":
         plan_view(sid, plan, items, done, first)
     elif ss.view == "Review":
         review_view(sid, items, cards, due, pending)
-    elif ss.view == "Coach":
-        coach_view(sid, focus)
+    elif ss.view == "AI Tutor":
+        coach_view(sid, focus, plan, items, done, cards)
     else:
         today(sid, plan, items, done, cards, focus, due)
 
