@@ -46,10 +46,14 @@ export function listedSemesters(label){
   const values=[...libraryRoman,...libWords].filter(Boolean).sort((a,b)=>b.length-a.length).join("|");
   const num=`(?:${values}|1[0-2]|[1-9])(?:st|nd|rd|th)?`;
   const group=`${num}(?:\\s*(?:&|,|and|to|-|/)\\s*${num}){0,11}`;
-  const rx=new RegExp(`\\b(?:sem(?:ester)?s?\\s*(?:-\\s*)?(${group})|(${group})\\s*(?:-\\s*)?sem(?:ester)?s?)\\b`,"gi");
+  // “Pt. II & III (Sem III to VI)” describes parts and semesters separately.
+  // Prefer numbers following the semester label to prevent part numbers winning.
+  const suffix=new RegExp(`\\bsem(?:ester)?s?\\s*(?:-\\s*)?(${group})\\b`,"gi");
+  const prefix=new RegExp(`\\b(${group})\\s*(?:-\\s*)?sem(?:ester)?s?\\b`,"gi");
+  const matches=[...line.matchAll(suffix)];
   const val=s=>Number(s.replace(/^(\d+)(?:st|nd|rd|th)$/,"$1"))||Math.max(libraryRoman.indexOf(s),libWords.indexOf(s));
-  for(const m of line.matchAll(rx)){
-    const raw=m[1]||m[2];
+  for(const m of matches.length?matches:line.matchAll(prefix)){
+    const raw=m[1];
     const terms=raw.split(/\s*(?:&|,|and|to|-|\/)\s*/).map(val);
     for(const n of terms)if(n>0&&n<=12)result.add(n);
     if(terms.length===2&&/(?:\bto\b|-)/.test(raw))for(let n=terms[0];n<=terms[1];n++)result.add(n);
@@ -74,9 +78,47 @@ export function matchPublicDocuments(items,course,semester,codes=[]){
     if(!matches&&!subjectOnly&&!byCode)return;
     const years=title.match(/\b20[012]\d\b/g)||[];
     const score=(byCode?16:0)+(matches?8:0)+(sems.length===1?4:sems.length?2:0);
-    hits.push({title,url,slot,score,year:Math.max(0,...years),semester:sems.length===1,byCode:!!byCode,full:matches});
+    hits.push({title,url,slot,score,year:Math.max(0,...years),includesTerm:sems.length>0,semester:sems.length===1,byCode:!!byCode,full:matches});
   });
   return hits.sort((a,b)=>b.score-a.score||b.year-a.year||a.title.localeCompare(b.title));
+}
+
+export function subjectTable(pages,semester){
+  // Only join wrapped course titles if a printed code and a trailing marks
+  // or credits column bound the row. Never infer subjects from a code alone.
+  const code=/\b([A-Z]{2,8}[- ]?\d{3,5}[A-Z]?|[A-Z]{2,6}\d{2}[A-Z]{1,4}\d{2,4})\b/;
+  const marks=/(?:^|\s)(?:\d{1,4}(?:\.\d+)?|[-–])(?:\s+(?:\d{1,4}(?:\.\d+)?|[-–])){2,}\s*$/;
+  const titleHeader=/\bsem(?:ester)?s?\b/i;
+  for(const [index,page] of pages.entries()){
+    let target=false,pending="",paper="",parts=0;
+    const rows=new Map();
+    for(const line of page){
+      if(line.length<88&&titleHeader.test(line)&&!/\b(?:exam date|mid semester|semester test|page|credits)\b/i.test(line)){
+        const listed=listedSemesters(line);
+        if(listed.length){
+          target=listed.length===1&&listed[0]===Number(semester);
+          pending="";paper="";
+          continue;
+        }
+      }
+      if(!target)continue;
+      const found=line.match(code);
+      if(found){
+        paper=found[1];pending=line.slice(found.index+paper.length).trim();parts=0;
+      }else if(paper){
+        pending+=" "+line;parts++;
+      }else continue;
+      if(parts>8||pending.length>240||/^(?:total|sub.?total)\b/i.test(line)){paper="";continue;}
+      if(!marks.test(pending))continue;
+      const label=pending.replace(marks,"").trim().replace(/^[:–\s-]+/,"");
+      if(label.length>=3&&label.length<=138&&/\p{L}/u.test(label)&&!/@|https?:|\.com\b|(?:\d[ -]?){9,}/i.test(label)){
+        rows.set(paper,paper+" "+label);
+      }
+      paper="";
+    }
+    if(rows.size>=2&&rows.size<=36)return {page:index+1,lines:[...rows.values()]};
+  }
+  return null;
 }
 
 export function candidateSubjects(lines){
@@ -132,9 +174,10 @@ export function mountLibrary(root,info,tools){
       const file=await fetchListedSyllabus(school[0],item,request.signal);
       const pages=await tools.read(file);
       if(!usable())return;
-      const range=tools.range(pages,semester);
+      const table=subjectTable(pages,semester);
+      const range=table?[table.page,table.page]:tools.range(pages,semester);
       const scope=range?pages.slice(range[0]-1,range[1]):pages;
-      const lines=candidateSubjects(scope.flat());
+      const lines=table?.lines||candidateSubjects(scope.flat());
       if(!lines.length)throw Error("empty");
       let text=`Course ${course.slice(0,120)}. Semester ${semester}. Source title: ${item.title.slice(0,180)}\n`;
       let limit=0;
@@ -143,8 +186,8 @@ export function mountLibrary(root,info,tools){
         if(text.length+row.length>5100)break;
         text+=row;limit++;
       }
-      let picked=[];
-      if(range||item.semester){
+      let picked=table?.lines||[];
+      if(!table&&(range||item.semester)){
         area.querySelector("p").textContent="Finding subject names in the public syllabus…";
         try{
           const summary=await online("subjects",{text},request.signal);
@@ -168,7 +211,7 @@ export function mountLibrary(root,info,tools){
         const submitted=tools.use(chosen,item.url);
         message.textContent=submitted?"Subjects added. Review your plan below.":"Review the combined list below, then choose Build from my list.";
       };
-      if(auto&&tools.canRead()&&range&&picked.length>=2&&picked.length<=18)use.click();
+      if(auto&&tools.canRead()&&table&&picked.length>=2&&picked.length<=18)use.click();
     }catch(e){
       if(!usable())return;
       area.innerHTML=`<p role="status">This source ${e.message==="large"?"is over the reader’s size limit":"couldn’t be read automatically"}. ${showLink("Open the university document",item.url)} or choose another edition. You can also enter the subject names below.</p>`;
@@ -218,7 +261,7 @@ export function mountLibrary(root,info,tools){
             if(!a)continue;
             const li=document.createElement("div");
             li.className="archive-file";
-            li.innerHTML=`<div>${a}<p>${item.byCode?"Paper code match":item.semester?`Semester ${semester} in title`:"Check semester"}</p></div>`;
+            li.innerHTML=`<div>${a}<p>${item.byCode?"Paper code match":item.semester?`Semester ${semester} in title`:item.includesTerm?`Includes semester ${semester}`:"Check semester"}</p></div>`;
             if(!k&&readable&&tools.use){
               const b=document.createElement("button");
               b.type="button";b.textContent="Read syllabus";
@@ -233,7 +276,9 @@ export function mountLibrary(root,info,tools){
         more();results.append(section);
       }
       const first=lists[0][0];
-      if(original&&!match&&readable&&tools.use&&first?.semester&&first.full&&lists[0].length===1&&academicTokens(course).some(x=>degreeName.test(x))){
+      const specific=first?.includesTerm||academicTokens(course).length>1;
+      const single=lists[0].length===1||(first?.includesTerm&&lists[0].filter(x=>x.includesTerm&&x.full).length===1);
+      if(original&&!match&&readable&&tools.use&&specific&&first?.full&&single&&academicTokens(course).some(x=>degreeName.test(x))){
         debounce=setTimeout(()=>{if(alive()&&tools.canRead())read(first,true);},950);
       }
     }

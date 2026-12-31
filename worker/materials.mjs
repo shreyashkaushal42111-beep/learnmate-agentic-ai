@@ -23,11 +23,13 @@ export async function publicSyllabus(body,headers,download=fetch){
   if(Object.keys(body).length!==2||typeof id!=="string"||!/^U-\d{4,6}$/.test(id)||
     !Number.isInteger(slot)||slot<0||slot>4999)return reject(400);
   try{
-    const source=await download(directory+id.slice(-2)+".json",{redirect:"error",signal:AbortSignal.timeout(7000)});
+    // Manual redirects work on the pinned Worker runtime. Reject every non-2xx
+    // response and never fetch a second location, including on the catalogue.
+    const source=await download(directory+id.slice(-2)+".json",{redirect:"manual",signal:AbortSignal.timeout(7000)});
     if(!source.ok)return reject(503);
     const href=syllabusURL(await source.json(),id,slot);
     if(!href)return reject(404);
-    const pdf=await download(href,{redirect:"error",signal:AbortSignal.timeout(18000),
+    const pdf=await download(href,{redirect:"manual",signal:AbortSignal.timeout(18000),
       headers:{Accept:"application/pdf","User-Agent":"LearnMate/1.0 (public syllabus reader)"}});
     if(!pdf.ok||!pdf.body)return reject(502);
     if(Number(pdf.headers.get("Content-Length"))>maxPdf){await pdf.body.cancel();return reject(413);}

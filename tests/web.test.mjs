@@ -11,7 +11,7 @@ import {weekProgress} from "../_site/study.js";
 import {readPlan,changes,guestCandidates,syncQueue,desktopPlans,comparePlans} from "../_site/sync.js";
 
 import {quizReview,quizCoaching,roadmapRequest,enhancedOutline,studyAlternatives,findPapers,readOutline,planDraft,buildCustom,paceData,quizData,officialDomain,worksheetPDF} from "../_site/campus.js";
-import {listedSemesters,academicTokens,matchPublicDocuments,candidateSubjects,selectedSubjects} from "../_site/library.js";
+import {listedSemesters,academicTokens,matchPublicDocuments,candidateSubjects,selectedSubjects,subjectTable} from "../_site/library.js";
 import {syllabusURL,publicSyllabus} from "../worker/materials.mjs";
 import {streamAnswer} from "../_site/online.js";
 import {semesterPageRange,pdfTextLines,studyWindow,universityMatches,exactUniversity,semesterMatch,semesterPrompt,semesterSchedule,semesterDraft,relatedDocuments,termResources,termLink} from "../_site/semester.js";
@@ -573,6 +573,8 @@ test("Course and semester matches use whole degree names, ranges, Roman numerals
   assert.deepEqual(academicTokens("Bachelor of Technology (CSE)"),academicTokens("B.Tech Computer Science and Engineering"));
   assert.deepEqual(listedSemesters("MCA 2nd semester"),[2]);
   assert.deepEqual(listedSemesters("B.Sc. III & IV Semesters"),[3,4]);
+  assert.deepEqual(listedSemesters("BCA Pt.I (Semester I &II)"),[1,2]);
+  assert.deepEqual(listedSemesters("BCA Pt-II & III (Sem III to VI)"),[3,4,5,6]);
   assert.ok(listedSemesters("Semesters I to VI").includes(5));
   const choices=["MBA 3rd Semester","BA 3rd Semester","B.A. Sem-2","B.A. History","B.A. Semester-III English","BCA-101 Computers"].map(s=>[s,"https://example.ac.in/a.pdf"]);
   const rows=matchPublicDocuments(choices,"BA","3");
@@ -582,6 +584,16 @@ test("Course and semester matches use whole degree names, ranges, Roman numerals
   const list=candidateSubjects(["Semester II","AB301 Calculus 3 1 0 4","AB302 Physics","AB302 Physics","Email name@example.org","0123456789"]);
   assert.deepEqual(selectedSubjects(list,[2,1,2,10000,-1,"1"]),["AB301 Calculus","AB302 Physics"]);
   assert.deepEqual(selectedSubjects(list,"invented subject"),[]);
+});
+
+test("A page with two semester tables keeps wrapped subject names, Hindi titles and codes together",()=>{
+  const pages=[["Semester I & II"],["Semester I","1 Major T-2 BAI-101","Problem","Solving and","Programming","in C",
+    "70 25 30 - - - 100 35 3 1 - - 04","2 Minor T-2 BAI-102","Computer","Fundamentals","0 1 12",
+    "Semester II","CC DCC BCA-202 Discrete Mathematics 3 1 30 70 6","8 AEC T-1 FC-112","भारतीय मूल","परंपरा एवं","नैतिक शिक्षा","- - - - -"]];
+  assert.deepEqual(subjectTable(pages,"1"),{page:2,lines:["BAI-101 Problem Solving and Programming in C","BAI-102 Computer Fundamentals"]});
+  assert.deepEqual(subjectTable(pages,"2").lines,["BCA-202 Discrete Mathematics","FC-112 भारतीय मूल परंपरा एवं नैतिक शिक्षा"]);
+  assert.equal(subjectTable(pages,"3"),null);
+  assert.equal(subjectTable([["SEMESTER I","MCA-101","MCA-102","3 3 1"]],"1"),null);
 });
 
 test("The syllabus reader accepts only the approved public PDF in the indexed slot",async()=>{
@@ -594,7 +606,7 @@ test("The syllabus reader accepts only the approved public PDF in the indexed sl
   const calls=[];
   const serve=async(href,options)=>{
     calls.push(href);
-    assert.equal(options.redirect,"error");
+    assert.equal(options.redirect,"manual");
     return href===url?new Response("%PDF-1.7"):Response.json(entry(url));
   };
   for(const bad of [{id,slot:-1},{id,slot:1.2},{id:"wrong",slot:0},{id,slot:0,url}]){
@@ -607,4 +619,12 @@ test("The syllabus reader accepts only the approved public PDF in the indexed sl
   assert.equal(decodeURIComponent(res.headers.get("X-Source-URL")),url);
   assert.equal((await publicSyllabus({id,slot:0},{},async u=>u===url?new Response("<html>Login</html>"):Response.json(entry(url)))).status,415);
   assert.equal((await publicSyllabus({id,slot:2},{},serve)).status,404);
+  let callsToRedirect=0;
+  const redirect=async u=>{
+    if(u!==url)return Response.json(entry(url));
+    callsToRedirect++;
+    return Response.redirect("https://other.example.org/elsewhere.pdf");
+  };
+  assert.equal((await publicSyllabus({id,slot:0},{},redirect)).status,502);
+  assert.equal(callsToRedirect,1);
 });
