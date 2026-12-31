@@ -1,3 +1,4 @@
+import {mountLibrary} from "./library.js";
 import {online,dictation} from "./online.js";
 
 // The directory, syllabus rows and exam references have different coverage.
@@ -89,7 +90,7 @@ export function termResources({school,university,course,semester,match,docs=[]})
   return `<div class="term-sources">${syllabus}
     ${papers.length?`<h4>Previous papers by subject code</h4>${papers.map(r=>`<div><b>${termEscape(r.code)}</b> ${links(r.papers)}</div>`).join("")}`:""}
     ${match?.exams.length?`<h4>Semester ${Number(semester)} papers · college archive</h4>${links(match.exams)}`:""}
-    ${!papers.length&&!match?.exams.length?"<p>No exact past paper indexed for this selection.</p>":""}
+    ${!papers.length&&!match?.exams.length?"<p>No confirmed code or semester collection here. Check the university library and portals.</p>":""}
     ${match?.archives.length?`<h4>Department paper collections · check semester</h4>${links(match.archives)}`:""}
     ${related.length?`<h4>Related documents · check your scheme and semester</h4>${links(related.slice(0,10).map(([kind,name,url])=>[(kind==="pyq"?"Paper":"Syllabus")+" · "+name,url]))}`:""}
     ${portals.length?`<h4>University portals</h4>${links(portals.slice(0,6))}`:""}
@@ -280,9 +281,10 @@ export function mountSemester(root,onPreview,getSettings,local){
       <button type="button" data-term="apply">Apply to my plan</button><p class="profile-status" role="status"></p>
     </details>
     <p class="term-feedback" role="status"></p>
+    <div class="public-library"></div>
     <div class="term-result"></div>
     <div class="term-custom" hidden>
-      <div class="term-file"></div>
+      <details class="optional-file"><summary>Optional · use a local syllabus</summary><div class="term-file"></div></details>
       <label>Your semester subjects, one per line<textarea rows="5" maxlength="60000" placeholder="Paste the subjects or units from your syllabus"></textarea></label>
       <label>Source link (optional)<input type="url" maxlength="350" placeholder="https://…"></label>
       <p>Only submit study material. Cloudflare processes your list for the draft.</p>
@@ -291,6 +293,8 @@ export function mountSemester(root,onPreview,getSettings,local){
     <div class="term-draft" role="status"></div>`;
   const uni=$('[name="institution"]'),degree=$('[name="degree"]'),term=$('[name="semester"]');
   const schoolHint=$(".term-school"),feedback=$(".term-feedback"),result=$(".term-result"),custom=$(".term-custom"),status=$(".term-draft");
+  let stopLibrary=()=>{};
+  const library=$(".public-library");
   let schools=[],index={programs:{}},docs={},school,courseList=[],active=false,loaded=false;
   let timer,request,info,chosen=[],manual=false,context="",previous="",excluded=new Set();
   const draftLists=new Map();
@@ -365,7 +369,7 @@ export function mountSemester(root,onPreview,getSettings,local){
   function schoolChanged(selection){
     school=selection||exactUniversity(universityMatches(schools,uni.value));
     courseList=index.programs[school?.[0]]||[];
-    schoolHint.textContent=school?`${school[1]} · ${school[2]}${courseList.length?` · ${courseList.length} indexed courses`:""}`:
+    schoolHint.textContent=school?`${school[1]} · ${school[2]}${courseList.length?` · ${courseList.length} indexed course${courseList.length===1?"":"s"}`:""}`:
       !loaded?"Loading the university directory…":uni.value.trim()?"Select your university for campus-specific links, or use the full name for a web search.":
       schools.length?`Search ${schools.length.toLocaleString("en-IN")} universities across India.`:"Directory unavailable. Enter a full name and use your own syllabus.";
     fieldsChanged();
@@ -409,6 +413,7 @@ export function mountSemester(root,onPreview,getSettings,local){
     },own?0:850);
   }
   function refresh(){
+    stopLibrary();library.replaceChildren();
     cancel();result.replaceChildren();feedback.textContent="";custom.hidden=true;
     if(!active||!loaded||!uni.value.trim()||!degree.value.trim()||!term.value)return;
     const university=school?.[1]||uni.value.trim(),semester=term.value;
@@ -416,11 +421,32 @@ export function mountSemester(root,onPreview,getSettings,local){
     const course=match?.program.title||degree.value.trim();
     info={school,university,course,semester,match,docs:docs[school?.[3]]||[],source:match?.source||"",
       marker:match?`Semester source: ${school[0]}|${match.program.key}|${semester}`:""};
-    const resources=termResources(info);
+    const resources=termResources({...info,docs:[]});
+    const topicList=custom.querySelector("textarea"),sourceLink=custom.querySelector('input[type="url"]');
+    const pristine=()=>!topicList.value.trim()&&!sourceLink.value.trim()&&!custom.querySelector('input[type="file"]').files?.length;
+    const use=(lines,url)=>{
+      if(!active||!root.isConnected)return;
+      const untouched=pristine();
+      if(!untouched){
+        const existing=topicList.value.split(/\r?\n/).map(termKey);
+        lines=lines.filter(line=>!existing.includes(termKey(line)));
+        topicList.value=[topicList.value.trim(),...lines].filter(Boolean).join("\n");
+        if(!sourceLink.value)sourceLink.value=url;
+      }else{
+        topicList.value=lines.join("\n");sourceLink.value=url;
+      }
+      custom.hidden=false;cancel();
+      if(untouched)$('[data-term="custom"]').click();
+      return untouched;
+    };
+    stopLibrary=mountLibrary(library,{...info,course:degree.value.trim()},{
+      read:readSemesterFile,range:semesterPageRange,use:match?null:use,canRead:pristine
+    });
+    if(match)status.after(library);else result.before(library);
     if(!match){
       const offered=exactUniversity(universityMatches(courseList,course,degreeAliases));
       feedback.textContent=(offered?`Indexed semesters for this course: ${Object.keys(offered.terms).join(", ")}. `:"")+
-        "No subject list confirmed for this selection. Check the sources below or paste your syllabus.";
+        "Check the sources for your course and year. When available, Read syllabus finds subjects without an upload.";
       result.innerHTML=resources;
       custom.hidden=false;
       return;
@@ -455,7 +481,7 @@ export function mountSemester(root,onPreview,getSettings,local){
     }
     if(new Set(list.map(termKey)).size!==list.length){status.textContent="Remove repeated subjects before continuing.";return;}
     if(source&&!termLink("Source",source)){status.textContent="Use a valid https:// source link.";return;}
-    info={...info,source,marker:""};
+    info={...info,source,marker:school?"University library: "+school[0]+"|"+term.value+"|"+degree.value.trim():""};
     prepare(list.map(title=>({title,code:""})),true);
   };
   Promise.allSettled(["universities","semesters","academic-links"].map(name=>termAsset(name,local))).then(([u,s,a])=>{
@@ -464,9 +490,9 @@ export function mountSemester(root,onPreview,getSettings,local){
     if(!s.value)schoolHint.textContent+=" Semester index unavailable. Use your own syllabus.";
   });
   return {
-    toggle(value){active=value;root.hidden=!value;if(active)refresh();else{stopVoice();cancel();}},
+    toggle(value){active=value;root.hidden=!value;if(active)refresh();else{stopLibrary();stopVoice();cancel();}},
     timeChanged(){if(active&&custom.hidden)refresh();else if(active&&manual&&status.childElementCount)prepare(chosen,true);},
-    stop(){active=false;stopVoice();clearFile();cancel();}
+    stop(){active=false;stopLibrary();stopVoice();clearFile();cancel();}
   };
 }
 
@@ -476,6 +502,17 @@ export async function showSavedSemester(root,resources="",local){
     const url=(resources||"").match(/^Source: (https:\/\/\S+)$/m)?.[1];
     const link=termLink("Open saved study material",url);
     if(link)root.innerHTML='<div class="term-sources">'+link+"</div>";
+    const saved=(resources||"").match(/^University library: (U-\d+)\|(\d{1,2})\|([^\r\n]{1,180})$/m);
+    if(saved){
+      const [,id,semester,course]=saved;
+      try{
+        const schools=await termAsset("universities",local);
+        const school=schools.find(x=>x[0]===id);
+        if(!school)return;
+        root.innerHTML='<details class="resource-box"><summary>Semester syllabus &amp; past papers</summary><div class="term-sources">'+link+'</div><div class="library-extra"></div></details>';
+        mountLibrary(root.querySelector(".library-extra"),{school,course,semester},{});
+      }catch{/* The saved source is still available. */}
+    }
     return;
   }
   const [,id,key,semester]=found;
@@ -488,6 +525,7 @@ export async function showSavedSemester(root,resources="",local){
     const match=course&&semesterMatch(index,id,course,semester);
     if(!school||!match||match.program.key!==key)throw Error();
     inner.innerHTML=`<b>${termEscape(course)} · Semester ${semester}</b><p>${termEscape(match.program.scheme)}</p>`+
-      termResources({school,university:school[1],course,semester,match});
+      termResources({school,university:school[1],course,semester,match})+'<div class="library-extra"></div>';
+    mountLibrary(inner.querySelector(".library-extra"),{school,course,semester,match},{});
   }catch{inner.textContent="Couldn’t load the semester index. The original source is saved with your plan.";}
 }

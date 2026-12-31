@@ -43,17 +43,24 @@ def build(target):
     target.mkdir(parents=True, exist_ok=True)
     client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js",
               "google.svg", "focus.js", "focus.css", "dashboard.css", "tutor.js", "tutor.css",
-              "online.js", "campus.js", "campus.css", "papers.json", "semester.js",
+              "online.js", "campus.js", "campus.css", "papers.json", "semester.js", "library.js",
               "universities.json", "semesters.json", "academic-links.json",
               "pdf.min.mjs", "pdf.worker.min.mjs", "pdfjs-LICENSE.txt")
     artwork = ("book.svg", "logo.svg", "horizon.svg")
-    safe = {*client, *artwork, "catalog.json"}
+    safe = {*client, *artwork, "catalog.json", "india"}
     if any(f.name not in safe or f.is_symlink() for f in target.iterdir()):
         raise ValueError("Use an empty directory for the site build")
     for name in client:
         shutil.copyfile(ROOT / "web" / name, target / name)
     for name in artwork:
         shutil.copyfile(ROOT / name, target / name)
+    library = target / "india"
+    library.mkdir(exist_ok=True)
+    shards = {f"{i:02}.json" for i in range(100)}
+    if any(f.name not in shards or f.is_symlink() or not f.is_file() for f in library.iterdir()):
+        raise ValueError("Unexpected file in the university directory")
+    for name in shards:
+        shutil.copyfile(ROOT / "web" / "india" / name, library / name)
     data = catalog()
     (target / "catalog.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Exported {len(data['subjects'])} subjects and {len(data['lessons'])} lessons.")

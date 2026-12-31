@@ -117,3 +117,21 @@
 .campus .term-profile .voice-row{margin:3px 0}
 .campus .term-options button:active{background:#d9f1e4}
 .campus .term-file input{overflow:hidden}
+
+.campus .public-library:empty,.campus .public-reader:empty,.campus .library-extra:empty{display:none}
+.campus .uni-library{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);padding:15px;background:#f5f8fb;border:1px solid #dce7f0;border-radius:16px}
+.campus .uni-library .eyeline{color:#315878}
+.campus .uni-library .lib-fields,.campus .archive-file{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.campus .lib-fields input{margin:0;min-width:0;flex:1}
+.campus .uni-library button{flex-shrink:0;border-color:#d2e1e3;padding:8px 10px;font-size:13px}
+.campus .archive-file{padding:9px 0;border-top:1px solid #dce7ef}
+.campus .archive-file>div{min-width:0}
+.campus .archive-file a,.campus .public-reader a{color:#185972;text-align:left;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
+.campus .uni-library .archive-file p{font-size:12px;margin-top:3px}
+.campus .uni-library :is(p,h4){overflow-wrap:anywhere}
+.campus .uni-library h4{margin:13px 0 6px}
+.campus .public-reader{background:white;border:1px solid #c3ddd8;border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.campus .doc-lines{max-height:310px;overflow-y:auto}
+.campus .doc-lines label{display:flex;align-items:flex-start;gap:10px;font-weight:500;overflow-wrap:anywhere;padding:7px 0}
+.campus :is(.uni-library,.optional-file) summary{font-size:14px;color:#315878}
+@media(max-width:560px){.campus .archive-file{align-items:flex-start;flex-direction:column}.campus .lib-fields{flex-wrap:wrap}.campus .lib-fields input{flex-basis:100%}}

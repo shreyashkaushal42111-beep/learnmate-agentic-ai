@@ -16,7 +16,7 @@ def asset(name):
 
 
 def module(name):
-    files = ["online.js", "semester.js", "campus.js"]
+    files = ["online.js", "library.js", "semester.js", "campus.js"]
     if name == "tutor":
         files.append("tutor.js")
     return "\n".join(line for filename in files for line in asset(filename).splitlines()
@@ -94,7 +94,8 @@ export default function({parentElement,setTriggerValue,data}){
 
 
 def tools(key, mode, data):
-    if mode == "quiz" and "Semester source: " in data.get("resources", ""):
+    if mode == "quiz" and any(marker in data.get("resources", "")
+                              for marker in ("Semester source: ", "University library: ")):
         data = {**data, "directory": semester_data()}
     component = st.components.v2.component(
         "learnmate_tools", html='<div class="tools-mount"></div>', css=asset("campus.css"),

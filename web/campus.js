@@ -179,7 +179,7 @@ export function mountPlanner(root,created,directory){
     for(const stop of activeVoice)stop();
     semester.toggle(degree);
     for(const node of [$(".story-label"),$(".speech"),$(".story>.lineup"),input("university").parentElement,input("source").parentElement,$(".finder")])node.hidden=degree;
-    $(".mode-intro").textContent=degree?"Find your syllabus and previous year papers (PYQs). When subjects match, Cloudflare AI drafts a plan from the selected subjects.":
+    $(".mode-intro").textContent=degree?"Find your syllabus and past papers. LearnMate can read indexed university PDFs and use Cloudflare AI to identify subjects and draft a plan.":
       own?"Bring a syllabus or a roadmap you already follow.":"Tell me what you know and where you’re stuck.";
     $(".import-box").hidden=!own;
     $(".story-label b").textContent=own?"Your goal, current source or difficulty (optional)":"What would you like help with?";

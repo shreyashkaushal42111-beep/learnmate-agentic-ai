@@ -14,11 +14,25 @@ LearnMate helps students beyond Class 12 turn a degree, exam or career goal into
 
 ## University coverage in India
 
+Use **University plan** to search for a course, branch or paper code within an institution. The library handles Roman numerals and semester ranges. **Read syllabus** opens eligible public PDFs without an upload. When a single semester-specific title matches, LearnMate can suggest the subjects and draft a plan. Otherwise choose a document and confirm the relevant lines. Check the academic year and regulation before studying.
+
+| Resource | Indexed coverage |
+| --- | --- |
+| Syllabus links | 22,039 links at 314 institutions |
+| Exam paper links | 10,335 links at 32 institutions |
+| Institutions with direct document links | 333 |
+| Institutions with a university portal or document | 585 |
+| Institutions with any of these or an independent guide | 891 |
+
+These are metadata counts, including different editions. They do not guarantee every link works, every exam is authentic or every semester is available. Some institutions only have a scoped search. Guides from [University Paper India](https://universitypaperindia.com/university-exam-question-papers/), [GKPad](https://www.gkpad.com/university-papers/) and [Shishya](https://shishya.in/university-question-papers) are labelled separately and never used as automated document sources.
+
+The reader sends only the institution ID and catalogue position to the Cloudflare Worker. It resolves the PDF against the published directory. Cloudflare AI may receive public course lines to identify subjects. It selects line numbers so the text stays tied to the source. The reader accepts accessible text PDFs up to 12 MB. Scans, restricted sites, redirects or complex tables may require an alternate edition or typed subject names. See [index maintenance](maintenance/README.md).
+
 The directory includes 1,400 university entries in 34 states and union territories. It uses names, institutional domains and IDs from an [AISHE directory snapshot](https://github.com/arpitagarwala/indian-institutions-data/blob/main/data/json/universities.json). Confirm the current institution at the [AISHE directory](https://dashboard.aishe.gov.in/hedirectory). Directory coverage and document coverage differ.
 
 - **Indexed subjects** cover 126 programmes and 693 programme–semester combinations at [University of Delhi](https://academicaffairs.du.ac.in/syllabi/), [IGNOU](https://www.ignou.ac.in/schools/ODL/programmes/0), [Anna University](https://cac.annauniv.edu/aidetails/revision_ai_ug_cands_2025ft.html), [VTU](https://vtu.ac.in/pdf/2022_3to8/38csesch.pdf) and AKTU. Some lists include only core papers or certain years. Check the regulation and source. AKTU references include [Student Toolkit](https://studenttoolkit.in/aktu/syllabus/btech/cse/2nd-year), a college curriculum and a third-party paper archive.
 - **Past papers** match the university and course code or a semester collection. The app identifies broader departmental archives separately. For other courses, it shows related document titles, institutional portals and clearly labelled searches when available. The directory contains links, not copies of university materials.
-- **Missing or different syllabus** — open a local PDF, text or Markdown file under the semester selection, or paste one subject per line. Check the suggested pages and remove irrelevant lines before building the plan. PDFs require selectable text, up to 250 pages and 20 MB. The file stays on your device. Scans need text transcription. The optional PDF reader is [PDF.js 6.5.438](https://www.npmjs.com/package/pdfjs-dist/v/6.5.438) under its [Apache licence](web/pdfjs-LICENSE.txt).
+- **Optional local files** can still be opened from your device. PDFs require selectable text, up to 250 pages and 20 MB. The local file stays on your device. The PDF reader is [PDF.js 6.5.438](https://www.npmjs.com/package/pdfjs-dist/v/6.5.438) under its [Apache licence](web/pdfjs-LICENSE.txt).
 
 Matching uses local public indexes. For an exact match, the online tutor receives the listed subjects, course, university, semester and schedule to draft practice. A personal description is included only after **Apply to my plan**. For a custom list, review the text before **Build from my list**. AI can make mistakes. If it is unavailable, the subject-based schedule still works. **Explain my mistakes** sends only the missed questions, their proposed and chosen answers, course, level, topic and language.
 

@@ -11,6 +11,8 @@ import {weekProgress} from "../_site/study.js";
 import {readPlan,changes,guestCandidates,syncQueue,desktopPlans,comparePlans} from "../_site/sync.js";
 
 import {quizReview,quizCoaching,roadmapRequest,enhancedOutline,studyAlternatives,findPapers,readOutline,planDraft,buildCustom,paceData,quizData,officialDomain,worksheetPDF} from "../_site/campus.js";
+import {listedSemesters,academicTokens,matchPublicDocuments,candidateSubjects,selectedSubjects} from "../_site/library.js";
+import {syllabusURL,publicSyllabus} from "../worker/materials.mjs";
 import {streamAnswer} from "../_site/online.js";
 import {semesterPageRange,pdfTextLines,studyWindow,universityMatches,exactUniversity,semesterMatch,semesterPrompt,semesterSchedule,semesterDraft,relatedDocuments,termResources,termLink} from "../_site/semester.js";
 import worker,{messagesFor,studyTask} from "../worker/tutor.mjs";
@@ -22,7 +24,7 @@ const create=(subject,level,project)=>({
 });
 
 test("Only the browser app and public data are published",()=>{
-  assert.deepEqual(fs.readdirSync(site).sort(),["academic-links.json","account.js","app.css","app.js","book.svg","campus.css","campus.js","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","logo.svg","online.js","papers.json","pdf.js","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt","semester.js","semesters.json","study.js","sync.js","tutor.css","tutor.js","universities.json"]);
+  assert.deepEqual(fs.readdirSync(site).sort(),["academic-links.json","account.js","app.css","app.js","book.svg","campus.css","campus.js","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","india","library.js","logo.svg","online.js","papers.json","pdf.js","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt","semester.js","semesters.json","study.js","sync.js","tutor.css","tutor.js","universities.json"]);
   assert.equal(Object.keys(catalog.lessons).length,140);
   assert.deepEqual(catalog.times["30"],[10,15,5]);
 });
@@ -535,4 +537,74 @@ test("A quiz review teaches from missed answers without attaching private notes"
   assert.match(body.question,/Question 1 \/ D \/ B/);
   assert.doesNotMatch(JSON.stringify(body),/private|Question 0|Question 2/);
   assert.doesNotThrow(()=>messagesFor(body));
+});
+
+test("The public materials index keeps institutional domains, source kinds and campuses separate",()=>{
+  const dir=new URL("india/",site);
+  assert.equal(fs.readdirSync(dir).length,100);
+  let syllabus=0,pyq=0,sites=0;
+  const hosts=new Map(schools.map(([key,,,host])=>[key,host]));
+  for(const name of fs.readdirSync(dir)){
+    assert.match(name,/^\d\d\.json$/);
+    for(const [key,item] of Object.entries(JSON.parse(fs.readFileSync(new URL(name,dir))))){
+      assert.equal(key.slice(-2)+".json",name);
+      assert.equal(hosts.get(key),item.host);
+      for(const [title,href] of item.guides||[]){
+        assert.ok(title.includes("guide"));
+        assert.match(href,/^https:\/\/(?:shishya\.in|www\.gkpad\.com|universitypaperindia\.com)\/[\w/-]+$/);
+      }
+      const host=item.host.replace(/^www\./,""),seen=new Set();
+      for(const [title,url] of [...item.syllabus,...item.pyq]){
+        const target=new URL(url);
+        assert.ok(title.trim());
+        assert.ok(target.hostname===host||target.hostname.endsWith("."+host));
+        assert.equal(target.protocol,"https:");
+        assert.ok(!target.port&&!target.username&&!target.password);
+        assert.match(target.pathname,/\.pdf$/i);
+        assert.ok(!seen.has(url));seen.add(url);
+      }
+      sites++;syllabus+=item.syllabus.length;pyq+=item.pyq.length;
+    }
+  }
+  assert.ok(sites>400&&syllabus>15000&&pyq>5000);
+});
+
+test("Course and semester matches use whole degree names, ranges, Roman numerals and paper codes",()=>{
+  assert.deepEqual(academicTokens("Bachelor of Technology (CSE)"),academicTokens("B.Tech Computer Science and Engineering"));
+  assert.deepEqual(listedSemesters("MCA 2nd semester"),[2]);
+  assert.deepEqual(listedSemesters("B.Sc. III & IV Semesters"),[3,4]);
+  assert.ok(listedSemesters("Semesters I to VI").includes(5));
+  const choices=["MBA 3rd Semester","BA 3rd Semester","B.A. Sem-2","B.A. History","B.A. Semester-III English","BCA-101 Computers"].map(s=>[s,"https://example.ac.in/a.pdf"]);
+  const rows=matchPublicDocuments(choices,"BA","3");
+  assert.deepEqual(rows.map(x=>x.slot).sort(),[1,3,4]);
+  assert.equal(rows[0].semester,true);
+  assert.deepEqual(matchPublicDocuments(choices,"BCA","1",["BCA101"]).map(r=>r.slot),[5]);
+  const list=candidateSubjects(["Semester II","AB301 Calculus 3 1 0 4","AB302 Physics","AB302 Physics","Email name@example.org","0123456789"]);
+  assert.deepEqual(selectedSubjects(list,[2,1,2,10000,-1,"1"]),["AB301 Calculus","AB302 Physics"]);
+  assert.deepEqual(selectedSubjects(list,"invented subject"),[]);
+});
+
+test("The syllabus reader accepts only the approved public PDF in the indexed slot",async()=>{
+  const id="U-0104",url="https://department.example.ac.in/public%20syllabus.pdf";
+  const entry=href=>({[id]:{host:"www.example.ac.in",syllabus:[["Syllabus",href]]}});
+  assert.equal(syllabusURL(entry(url),id,0),url);
+  for(const invalid of ["http://example.ac.in/a.pdf","https://another.example.com/a.pdf","https://user@example.ac.in/a.pdf","https://example.ac.in/other","https://example.ac.in/a.pdf?token=test"]){
+    assert.equal(syllabusURL(entry(invalid),id,0),null);
+  }
+  const calls=[];
+  const serve=async(href,options)=>{
+    calls.push(href);
+    assert.equal(options.redirect,"error");
+    return href===url?new Response("%PDF-1.7"):Response.json(entry(url));
+  };
+  for(const bad of [{id,slot:-1},{id,slot:1.2},{id:"wrong",slot:0},{id,slot:0,url}]){
+    assert.equal((await publicSyllabus(bad,{},serve)).status,400);
+  }
+  assert.equal(calls.length,0);
+  const res=await publicSyllabus({id,slot:0},{},serve);
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get("Content-Type"),"application/pdf");
+  assert.equal(decodeURIComponent(res.headers.get("X-Source-URL")),url);
+  assert.equal((await publicSyllabus({id,slot:0},{},async u=>u===url?new Response("<html>Login</html>"):Response.json(entry(url)))).status,415);
+  assert.equal((await publicSyllabus({id,slot:2},{},serve)).status,404);
 });
