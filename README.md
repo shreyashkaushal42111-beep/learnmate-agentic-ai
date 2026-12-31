@@ -6,10 +6,21 @@ LearnMate helps students beyond Class 12 turn a degree, exam or career goal into
 
 ## Start with your own course
 
+- Choose **University plan**. Enter the university, course or branch, and semester. Review the curriculum, remove electives you do not take, then check the draft before saving. Use **Personalise my plan** to explain your background, current study material and difficulties by voice or text. With an existing plan, start from **My plans → Create another plan**.
 - Choose **Talk it through** and describe your degree, semester, prior knowledge, resources and sticking points. **Find my starting point** asks follow-up questions. They are optional. **Build plan now** takes you straight to an editable draft.
-- Choose **Use my roadmap** to paste one topic per line or open a text or Markdown file. Up to 140 topics are grouped into at most eight weeks in their original order. To use a video or external PDF, copy its topic list and save the link under **Where you study now**.
+- Choose **Use my roadmap** to paste a sequence from a teacher or a video, or open a text or Markdown file. Mark topics you already know with `[x]`. **Add AI practice** adapts the exercises and preserves the original order and prior learning. **Preview my roadmap** works without AI. Save the source under **Where you study now**.
 - Choose your start and target dates, adjust the activities and mark prior learning before saving. The goal score is the percentage of topics completed. Streaks count days with dated completions and exclude topics marked as already known. The activity grid covers the last 28 days. Scores are personal.
-- Each lesson has a **Quick quiz & assignment** option. Check three answers with explanations and save the practice assignment as a PDF. Practice sets are generated on demand. They are separate from university exam papers.
+- Each lesson has a **Quick quiz & assignment** option. Check your answers, ask for a worked explanation of mistakes and download the assignment or the marked quiz as a PDF. Practice questions are generated on demand and labelled separately from past exam papers.
+
+## University coverage in India
+
+The directory includes 1,400 university entries in 34 states and union territories. It uses names, institutional domains and IDs from an [AISHE directory snapshot](https://github.com/arpitagarwala/indian-institutions-data/blob/main/data/json/universities.json). Confirm the current institution at the [AISHE directory](https://dashboard.aishe.gov.in/hedirectory). Directory coverage and document coverage differ.
+
+- **Indexed subjects** cover 126 programmes and 693 programme–semester combinations at [University of Delhi](https://academicaffairs.du.ac.in/syllabi/), [IGNOU](https://www.ignou.ac.in/schools/ODL/programmes/0), [Anna University](https://cac.annauniv.edu/aidetails/revision_ai_ug_cands_2025ft.html), [VTU](https://vtu.ac.in/pdf/2022_3to8/38csesch.pdf) and AKTU. Some lists include only core papers or certain years. Check the regulation and source. AKTU references include [Student Toolkit](https://studenttoolkit.in/aktu/syllabus/btech/cse/2nd-year), a college curriculum and a third-party paper archive.
+- **Past papers** match the university and course code or a semester collection. The app identifies broader departmental archives separately. For other courses, it shows related document titles, institutional portals and clearly labelled searches when available. The directory contains links, not copies of university materials.
+- **Missing or different syllabus** — open a local PDF, text or Markdown file under the semester selection, or paste one subject per line. Check the suggested pages and remove irrelevant lines before building the plan. PDFs require selectable text, up to 250 pages and 20 MB. The file stays on your device. Scans need text transcription. The optional PDF reader is [PDF.js 6.5.438](https://www.npmjs.com/package/pdfjs-dist/v/6.5.438) under its [Apache licence](web/pdfjs-LICENSE.txt).
+
+Matching uses local public indexes. For an exact match, the online tutor receives the listed subjects, course, university, semester and schedule to draft practice. A personal description is included only after **Apply to my plan**. For a custom list, review the text before **Build from my list**. AI can make mistakes. If it is unavailable, the subject-based schedule still works. **Explain my mistakes** sends only the missed questions, their proposed and chosen answers, course, level, topic and language.
 
 ## Study resources
 

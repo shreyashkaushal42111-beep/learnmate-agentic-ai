@@ -16,7 +16,7 @@ def asset(name):
 
 
 def module(name):
-    files = ["online.js", "campus.js"]
+    files = ["online.js", "semester.js", "campus.js"]
     if name == "tutor":
         files.append("tutor.js")
     return "\n".join(line for filename in files for line in asset(filename).splitlines()
@@ -61,6 +61,13 @@ def save_custom(item):
     return sid
 
 
+def semester_data(include_documents=False):
+    names = ["universities", "semesters"]
+    if include_documents:
+        names.append("academic-links")
+    return {name: json.loads(asset(name + ".json")) for name in names}
+
+
 def intake(activate):
     key = "campus_planner"
 
@@ -75,18 +82,20 @@ def intake(activate):
     planner = st.components.v2.component(
         "learnmate_intake", html='<div class="intake-mount"></div>', css=asset("campus.css"),
         js=module("campus") + """
-export default function({parentElement,setTriggerValue}){
+export default function({parentElement,setTriggerValue,data}){
   const root=parentElement.querySelector(".intake-mount");
   if(!root || root.started)return;
   root.started=true;
-  root.dispose=mountPlanner(root,item=>setTriggerValue("outline",JSON.stringify(item)));
+  root.dispose=mountPlanner(root,item=>setTriggerValue("outline",JSON.stringify(item)),data.directory);
 }""")
-    planner(key=key, data={}, on_outline_change=handle)
+    planner(key=key, data={"directory": semester_data(True)}, on_outline_change=handle)
     if st.session_state.get("planner_error"):
         st.warning(st.session_state.planner_error)
 
 
 def tools(key, mode, data):
+    if mode == "quiz" and "Semester source: " in data.get("resources", ""):
+        data = {**data, "directory": semester_data()}
     component = st.components.v2.component(
         "learnmate_tools", html='<div class="tools-mount"></div>', css=asset("campus.css"),
         js=module("campus") + """

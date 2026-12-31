@@ -43,7 +43,9 @@ def build(target):
     target.mkdir(parents=True, exist_ok=True)
     client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js",
               "google.svg", "focus.js", "focus.css", "dashboard.css", "tutor.js", "tutor.css",
-              "online.js", "campus.js", "campus.css", "papers.json")
+              "online.js", "campus.js", "campus.css", "papers.json", "semester.js",
+              "universities.json", "semesters.json", "academic-links.json",
+              "pdf.min.mjs", "pdf.worker.min.mjs", "pdfjs-LICENSE.txt")
     artwork = ("book.svg", "logo.svg", "horizon.svg")
     safe = {*client, *artwork, "catalog.json"}
     if any(f.name not in safe or f.is_symlink() for f in target.iterdir()):

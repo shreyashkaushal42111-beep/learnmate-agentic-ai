@@ -1,4 +1,5 @@
-import {online,dictation,friendlyError} from "./online.js";
+import {online,dictation,friendlyError,streamAnswer} from "./online.js";
+import {mountSemester,showSavedSemester,semesterDraft,semesterPrompt} from "./semester.js";
 
 const esc=v=>String(v??"").replace(/[&<>"']/g,k=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[k]));
 const cut=(s,n)=>typeof s==="string"?s.trim().slice(0,n):"";
@@ -18,6 +19,24 @@ export function readOutline(raw){
     const topic=line.replace(/^(?:[-*]\s*)?\[[xX ]\]\s*/,"").trim()||line;
     return {topic,known,week:Math.floor(i*Math.min(lines.length,8)/lines.length)+1,task:"Explain "+topic.split(":")[0].slice(0,110)+" from memory, then work through an example and check it against your source."};
   });
+}
+
+export function roadmapRequest(rows,subject,context,minutes){
+  // Ask for one exercise per existing week. Extra review exercises for short
+  // outlines never add, remove, or reorder the learner's topics.
+  const groups=Array.from({length:rows.at(-1).week},()=>[]);
+  for(const row of rows)groups[row.week-1].push({title:row.topic+(row.known?" (already studied)":""),code:""});
+  while(groups.length<4)groups.push([{title:"Consolidate previous topics with a short revision exercise"}]);
+  const info={university:"My own roadmap",course:subject,context,minutes};
+  const text=semesterPrompt(info,groups);
+  if(text.length>5200)throw Error("Please use shorter titles for AI practice or preview your roadmap as it is.");
+  return {info,groups,text};
+}
+
+export function enhancedOutline(rows,request,response){
+  const revised=semesterDraft(request.info,request.groups,response);
+  if(!revised.ai)throw Error("Please retry AI practice or preview the original roadmap.");
+  return rows.map((r,i)=>({...r,task:revised.rows[i].task}));
 }
 
 export function planDraft(result){
@@ -50,7 +69,7 @@ export function buildCustom(d,id){
   const level=levels.includes(d.level)?d.level:"beginner";
   const resources=[d.university&&"University: "+oneLine(d.university,120),
     d.start&&"Start: "+d.start,d.target&&"Target: "+d.target,d.source&&"Source: "+oneLine(d.source,350),
-    cut(d.advice,750),cut(d.background,4100)].filter(Boolean).join("\n");
+    cut(d.background,4100),cut(d.advice,750)].filter(Boolean).join("\n");
   return {id,name:"Learner",subject,project,minutes:[15,30,45,60].includes(d.minutes)?d.minutes:30,level,done,notes:{},tasks:{},history:[],
     desktop:{title:subject+" · Personal roadmap",resources,revision:"",profileLevel:level,savedAt:new Date().toISOString(),feedback:[],weeks}};
 }
@@ -94,16 +113,17 @@ export function metricMarkup(times,total,count,resources="",now=new Date()){
   </div>`;
 }
 
-export function mountPlanner(root,created){
-  let controller,draft=[],stage=0,activeVoice=[],background="",advice="",mode="goal";
+export function mountPlanner(root,created,directory){
+  let controller,draft=[],stage=0,activeVoice=[],background="",advice="",mode="degree";
   const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
   root.innerHTML=`<section class="campus intake">
     <div class="welcome-grid">
     <div class="story">
       <div class="eyeline">University &amp; career study</div>
-      <h1>Where are you in your studies?</h1>
-      <p>Start with any subject after Class 12. Tell me what you know and where you’re stuck.</p>
-      <div class="modes">${action("goal","Talk it through",true)}${action("own","Use my roadmap")}</div>
+      <h1>Build your study plan</h1>
+      <div class="modes">${action("degree","University plan",true)}${action("goal","Talk it through")}${action("own","Use my roadmap")}</div>
+      <p class="mode-intro"></p>
+      <div class="semester-slot"></div>
       <label class="story-label"><b>What would you like help with?</b>
         <textarea name="story" maxlength="3000" rows="5" placeholder="I’m in my second year of BSc. I know averages, but standard deviation is confusing. I have four weeks to prepare…"></textarea>
       </label>
@@ -111,14 +131,14 @@ export function mountPlanner(root,created){
       <div class="import-box" hidden><label>Paste your plan or syllabus, one topic per line
         <textarea name="outline" rows="6" maxlength="60000" placeholder="Cell structure&#10;Cell division&#10;Genetics"></textarea></label>
         <label>Or open a text file<input type="file" accept=".txt,.md,text/plain,text/markdown"></label>
-        <p>We keep your order. Mark topics you already know in the preview.</p></div>
+        <p>Mark known topics with [x] or in the preview. Add AI practice sends your list and background to Cloudflare. The original order stays the same.</p></div>
       <div class="follow-up"></div>
-      <div class="lineup">${action("guide","Find my starting point",true)}${action("make","Build plan now")}${action("import","Preview my roadmap",true)}</div>
+      <div class="lineup">${action("guide","Find my starting point",true)}${action("make","Build plan now")}${action("import","Preview my roadmap",true)}${action("enhance","Add AI practice")}</div>
       <div role="status" class="message"></div>
       <div class="privacy">${policy}</div>
     </div>
     <aside><div class="constellation" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <h2>Make it yours</h2>
+      <h2>Study schedule</h2>
       ${textInput("university","University or institution","",120)}
       ${textInput("source","Where you study now · book, channel or link","",350)}
       <div class="date-row"><label>Start or resume<input type="date" name="start" value="${asDay(new Date())}"></label>
@@ -131,30 +151,49 @@ export function mountPlanner(root,created){
   </section>`;
   const input=n=>$('[name="'+n+'"]'),get=n=>input(n)?.value.trim()||"",act=n=>$('[data-do="'+n+'"]');
   const story=input("story"),outline=input("outline"),follow=$(".follow-up"),panel=$(".preview-plan"),msg=$(".message");
+  const semester=mountSemester($(".semester-slot"),result=>{
+    if(get("start")&&get("target")&&get("start")>get("target")){
+      msg.textContent="Please choose a deadline after the start date.";input("target").focus();return;
+    }
+    draft=result.rows;background=result.background;
+    preview(result);
+  },()=>({minutes:get("minutes"),start:get("start"),target:get("target")}),directory);
+  for(const k of ["minutes","start","target"])input(k).onchange=()=>semester.timeChanged();
   activeVoice.push(dictation($(".speech"),story));
   resourceFinder($(".finder"),{});
   input("university").onchange=()=>resourceFinder($(".finder"),{university:get("university")});
   function busy(value){
-    for(const node of all(".welcome-grid button:not(.voice-row button), .welcome-grid input, .welcome-grid textarea, .welcome-grid select"))node.disabled=value;
-    $(".speech").hidden=value;
+    for(const node of all(".welcome-grid button:not(.voice-row button), .welcome-grid input, .welcome-grid textarea, .welcome-grid select")){
+      if(!node.closest(".semester-slot"))node.disabled=value;
+    }
+    $(".speech").hidden=value;for(const el of all(".reply-voice"))el.hidden=value;
     msg.textContent=value?"Preparing your next step…":"";
   }
   function choose(key){
     mode=key;
-    const own=key==="own";
-    act("goal").classList.toggle("main-act",!own);
-    act("own").classList.toggle("main-act",own);
+    const own=key==="own",degree=key==="degree";
+    for(const k of ["goal","own","degree"]){
+      act(k).classList.toggle("main-act",key===k);
+      act(k).setAttribute("aria-pressed",String(key===k));
+    }
+    for(const stop of activeVoice)stop();
+    semester.toggle(degree);
+    for(const node of [$(".story-label"),$(".speech"),$(".story>.lineup"),input("university").parentElement,input("source").parentElement,$(".finder")])node.hidden=degree;
+    $(".mode-intro").textContent=degree?"Find your syllabus and previous year papers (PYQs). When subjects match, Cloudflare AI drafts a plan from the selected subjects.":
+      own?"Bring a syllabus or a roadmap you already follow.":"Tell me what you know and where you’re stuck.";
     $(".import-box").hidden=!own;
-    $(".story-label b").textContent=own?"What are you preparing for?":"What would you like help with?";
+    $(".story-label b").textContent=own?"Your goal, current source or difficulty (optional)":"What would you like help with?";
     act("guide").hidden=own||stage===1;
     act("import").hidden=!own;
+    act("enhance").hidden=!own;
     act("make").hidden=own;
-    follow.hidden=own;
+    follow.hidden=own||degree;
     msg.textContent="";
     if(own)outline.focus();
   }
-  act("goal").onclick=()=>choose("goal");act("own").onclick=()=>choose("own");choose(mode);
-  $('input[type="file"]').onchange=async e=>{
+  for(const key of ["degree","goal","own"])act(key).onclick=()=>choose(key);
+  choose(mode);
+  $('.import-box input[type="file"]').onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
     if(file.size>60000){msg.textContent="Use a smaller text file, up to 60 KB.";return;}
     try{outline.value=await file.text();msg.textContent="Review your topics below.";}catch{msg.textContent="Please paste the topics instead.";}
@@ -179,6 +218,7 @@ export function mountPlanner(root,created){
         const rows=all(".draft-row").map((r,i)=>({week:draft[i].week,topic:r.querySelector(".new-topic").value,
           task:r.querySelector(".new-task")?.value||"",known:r.querySelector(".prior").checked}));
         const d=Object.fromEntries(["subject","goal","level","start","target","source","university"].map(k=>[k,get(k)]));
+        if(mode==="degree"){d.source=result.source;d.university=result.university;}
         const plan=buildCustom({...d,rows,background,advice,minutes:Number(get("minutes"))},crypto.randomUUID());
         act("save").disabled=true;
         created(plan);
@@ -187,7 +227,7 @@ export function mountPlanner(root,created){
   }
   async function prepare(kind){
     for(const stop of activeVoice)stop();
-    const own=kind==="import";
+    const own=kind==="import"||kind==="enhance";
     if(!own&&!get("story")){
       msg.textContent="Please describe your course or goal first.";story.focus();return;
     }
@@ -199,12 +239,21 @@ export function mountPlanner(root,created){
     const text=(context+"\n"+background).slice(0,5200);
     busy(true);
     controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),45000);
+    const timer=setTimeout(()=>controller.abort(),65000);
     let message="";
     try{
       if(own){
         draft=readOutline(outline.value);
-        preview({subject:get("story").split(/[.।\n]/)[0]||draft[0].topic.split(":")[0],goal:get("story")||"Complete my roadmap and check each topic with practice."});
+        const subject=get("story").split(/[.।\n]/)[0]||draft[0].topic.split(":")[0];
+        const details={subject,goal:get("story")||"Complete my roadmap and check each topic with practice."};
+        if(kind==="enhance"){
+          const req=roadmapRequest(draft,subject.slice(0,120),text,get("minutes"));
+          const generated=await online("plan",{text:req.text},controller.signal);
+          if(!root.isConnected)return;
+          draft=enhancedOutline(draft,req,generated);
+          details.advice=generated.advice;details.level=generated.level;
+        }
+        preview(details);
         return;
       }
       const result=await online(kind,{text},controller.signal);
@@ -229,7 +278,8 @@ export function mountPlanner(root,created){
   act("guide").onclick=()=>prepare("guide");
   act("make").onclick=()=>prepare("plan");
   act("import").onclick=()=>prepare("import");
-  return ()=>{controller?.abort();for(const stop of activeVoice)stop();};
+  act("enhance").onclick=()=>prepare("enhance");
+  return ()=>{semester.stop();controller?.abort();for(const stop of activeVoice)stop();};
 }
 
 const official=[
@@ -256,14 +306,38 @@ export function officialDomain(value){
   }catch{return "";}
 }
 
+export function studyAlternatives(unit,course=""){
+  const books=[
+    [/anatom|physiolog|cardiac|neuron|respirat|शरीर|हृदय/i,"Anatomy and Physiology 2e","anatomy-and-physiology-2e"],
+    [/probability|statistic|standard deviation|regression|variance|सांख्यिकी/i,"Introductory Statistics 2e","introductory-statistics-2e"],
+    [/economics|inflation|demand|elasticity|अर्थशास्त्र/i,"Principles of Economics 3e","principles-economics-3e"],
+    [/accounting|balance sheet|ledger|depreciation|journal entries/i,"Financial Accounting","principles-financial-accounting"],
+    [/business management|principles of management|organizational behaviour/i,"Principles of Management","principles-management"],
+    [/psycholog|मनोविज्ञान/i,"Psychology 2e","psychology-2e"],
+    [/sociolog|समाजशास्त्र/i,"Introduction to Sociology 3e","introduction-sociology-3e"],
+    [/calculus|derivatives?|integrals?|differentiation|समाकलन/i,"Calculus, Volume 1","calculus-volume-1"],
+    [/biology|genetic|mitosis|dna|cell cycle|जीवविज्ञान/i,"Biology 2e","biology-2e"],
+    [/mechanics|newton|kinematics|oscillation|thermodynamics|भौतिकी/i,"University Physics, Volume 1","university-physics-volume-1"],
+    [/data structures?|linked lists?|binary trees?|binary search|hash table|stack and queue/i,"Open Data Structures · Python PDF","https://opendatastructures.org/ods-python.pdf"],
+    [/python|पाइथन/i,"Harvard CS50 · Python lectures","https://cs50.harvard.edu/python/"],
+    [/deep learning|neural network|backpropagation/i,"Deep Learning · online book","https://www.deeplearningbook.org/"],
+    [/linear algebra|matrices|eigenvalue|eigenvector|matrix/i,"MIT · Linear Algebra lectures","https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/"]
+  ];
+  const relevant=q=>books.filter(([pattern])=>pattern.test(q));
+  const rows=relevant(unit);
+  return (rows.length?rows:relevant(course)).slice(0,3).map(([,name,path])=>
+    path.startsWith("https://")?[name,path]:["OpenStax · "+name,"https://openstax.org/details/books/"+path]);
+}
+
 export function resourceFinder(root,{university="",topic="",subject=""}){
   root.innerHTML=`<details class="resource-box"><summary>Find a syllabus, past papers or lessons</summary>
-    <div class="indexed-papers"></div>
+
     <p>Enter your university, degree, semester, paper code and year for specific results. Check the academic year before studying.</p>
     <div class="edit-grid">${textInput("campus","University",university,120)}${textInput("paper","Course or paper",subject,140)}</div>
     <div class="edit-grid">${textInput("unit","Topic",topic,160)}${textInput("year","Semester, paper code or year","",90)}</div>
     <div class="lineup">${action("lookup","Look up university")}</div>
     <div class="uni-result" role="status"></div><div class="resource-links"></div>
+    <div class="indexed-papers"></div>
     <p>Search links open the provider’s results. Availability depends on the institution. A roadmap or practice quiz is not an official paper.</p>
   </details>`;
   const $=s=>root.querySelector(s),value=n=>$('[name="'+n+'"]').value.trim();
@@ -278,11 +352,12 @@ export function resourceFinder(root,{university="",topic="",subject=""}){
     const scope=[target,paper,year].filter(Boolean).join(" ");
     const q=[paper,unit].filter(Boolean).join(" ")||"college courses";
     const direct=[...(hit?.[2]||[])];
-    if(/mbbs|anatomy|medicine|medical|physiology/i.test(q))direct.push(["MBBS curriculum PDF","https://gsuniversity.ac.in/front/pdf/mbbs-syllabus.pdf"]);
-    if(/gate|engineering|b\.?tech/i.test(q))direct.push(["GATE papers","https://gate2027.iitm.ac.in/download"]);
+    const alternatives=studyAlternatives(unit,paper);
+    if(/\bgate\b/i.test(q))direct.push(["GATE papers","https://gate2027.iitm.ac.in/download"]);
     if(domain)direct.push([domain,"https://"+domain+"/"]);
     const channel=/medicine|anatomy|mbbs|biochem|physiology/i.test(q)?"Ninja Nerd":/economics|math|statistic|calculus/i.test(q)?"Khan Academy":"NPTEL";
-    $(".resource-links").innerHTML=(direct.length?'<h4>University & exam portals</h4><div>'+resourceLinks(direct)+"</div>":"")+
+    $(".resource-links").innerHTML=(alternatives.length?'<h4>Read or watch a different explanation</h4><div>'+resourceLinks(alternatives)+"</div>":"")+
+      (direct.length?'<h4>University & exam portals</h4><div>'+resourceLinks(direct)+"</div>":"")+
       "<h4>Search "+esc(domain||"the web")+"</h4><div>"+resourceLinks([
         ["Syllabus",searchURL(scope+" syllabus curriculum")],
         ["Previous papers",searchURL(scope+" previous year question paper filetype:pdf")],
@@ -404,18 +479,41 @@ export function quizData(value){
   return {questions,tasks};
 }
 
+export function quizReview(questions,chosen){
+  if(questions.length!==3||questions.some((q,i)=>!q.options[chosen[i]]))throw Error("Choose one answer for every question.");
+  const missed=[],sections=[];
+  questions.forEach((q,i)=>{
+    const correct=Number(chosen[i])===q.answer;
+    if(!correct)missed.push({question:q.question,pick:q.options[chosen[i]],answer:q.options[q.answer]});
+    sections.push([`${i+1}. ${q.question}`,`Your answer: ${q.options[chosen[i]]}\n${correct?"Correct":"Expected: "+q.options[q.answer]}\n${q.why}`]);
+  });
+  return {score:questions.length-missed.length,missed,sections};
+}
+
+export function quizCoaching(data,missed,language){
+  const reference={lesson:oneLine(data.name,160),subject:oneLine(data.subject,100),level:oneLine(data.level,50)};
+  const errors=missed.map(m=>[oneLine(m.question,150),oneLine(m.pick,80),oneLine(m.answer,80)].join(" / ")).join("\n");
+  const question="Help me understand my mistakes. Below are question / my answer / proposed answer. Check the answer key first. Use a different example, then ask one short follow-up question.\n"+errors;
+  return {question,reference,language:["English","Hindi"].includes(language)?language:"Same language",history:[]};
+}
+
 export function mountPractice(root,data){
   root.innerHTML=`<div class="campus tools">
+    <div class="saved-term"></div>
     <div class="quiz-box"><div class="lineup">${action("quiz","Quick quiz & assignment",true)}<select aria-label="Quiz language"><option>English</option><option>Hindi</option><option>Same as topic</option></select></div>
-    <p>3 questions and a practice PDF on ${esc(data.name)}. Only the topic and course go to Cloudflare.</p>
+    <p>3 questions and a practice PDF on ${esc(data.name)}. Cloudflare processes the topic, course, level and language.</p>
     <div role="status" class="quiz-status"></div><div class="quiz"></div></div>
-    <div class="finder"></div></div>`;
+    <div class="quick-material"></div><div class="finder"></div></div>`;
   const $=s=>root.querySelector(s),quiz=$(".quiz"),btn=$('[data-do="quiz"]'),status=$(".quiz-status");
   resourceFinder($(".finder"),{subject:data.subject,topic:data.name,university:data.university});
+  showSavedSemester($(".saved-term"),data.resources,data.directory);
+  const choices=studyAlternatives(data.name,data.subject);
+  if(choices.length)$(".quick-material").innerHTML='<div class="resource-box term-sources"><b>Another way to learn this</b><div>'+resourceLinks(choices)+"</div></div>";
   btn.onclick=async()=>{
+    const language=$("select").value;
     btn.disabled=true;status.textContent="Writing your quiz…";
     try{
-      const text=`Course: ${data.subject}\nLevel: ${data.level}\nTopic: ${data.name}\nQuiz language: ${$("select").value}`;
+      const text=`Course: ${data.subject}\nLevel: ${data.level}\nTopic: ${data.name}\nQuiz language: ${language}`;
       const {questions,tasks}=quizData(await online("quiz",{text},AbortSignal.timeout(45000)));
       if(!root.isConnected)return;
       const sections=[[data.name,data.subject+"   ·   "+data.level+"\nComplete all three exercises. Show your reasoning."],...tasks.map((t,i)=>["Task "+(i+1),t+"\n\n_____________________________________________________"])];
@@ -427,13 +525,28 @@ export function mountPractice(root,data){
       $('[data-do="grade"]').onclick=()=>{
         const chosen=questions.map((q,i)=>$('input[name="q'+i+'"]:checked')?.value);
         if(chosen.includes(undefined)){$(".grade").textContent="Choose one answer for every question.";return;}
-        let score=0;
+        const {score,sections:review,missed}=quizReview(questions,chosen);
         questions.forEach((q,i)=>{
           const correct=Number(chosen[i])===q.answer;
-          if(correct)score++;
+
           quiz.querySelectorAll(".why")[i].textContent=(correct?"Correct. ":"Review · "+q.options[q.answer]+". ")+q.why;
         });
-        $(".grade").textContent=score+"/3 · "+Math.round(score*100/3)+"% · "+(score===3?"Try a harder problem next.":"Review the missed concepts with AI Tutor, then try a new quiz.");
+        for(const control of quiz.querySelectorAll("input"))control.disabled=true;
+        $('[data-do="grade"]').hidden=true;
+        const grade=$(".grade"),summary=score+"/3 · "+Math.round(score*100/3)+"%";
+        grade.innerHTML=`<p>${summary} · ${score===3?"Try a harder problem next.":"Review the missed concepts before retrying."}</p>
+          <div class="lineup">${action("results","Download quiz review PDF")}${missed.length?action("help-missed","Explain my mistakes",true):""}</div>
+          ${missed.length?'<p>For an explanation, your missed questions and selected answers go to Cloudflare.</p><div class="quiz-advice" role="status"></div>':""}`;
+        $('[data-do="results"]').onclick=()=>saveSheet("Quiz review",[[data.name,summary],...review]);
+        const help=$('[data-do="help-missed"]');
+        if(help)help.onclick=async()=>{
+          const box=$(".quiz-advice");
+          help.disabled=true;box.textContent="Reviewing your answers…";
+          try{
+            const response=await streamAnswer(quizCoaching(data,missed,language),AbortSignal.timeout(45000),text=>{box.textContent=text;});
+            box.textContent=response;help.hidden=true;
+          }catch(e){box.textContent=friendlyError(e);help.disabled=false;}
+        };
       };
     }catch(err){status.textContent=errMsg(err);}
     finally{btn.disabled=false;}

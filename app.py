@@ -274,7 +274,8 @@ def today(sid, plan, items, done, cards, focus, due):
         university = next((ln[12:] for ln in (plan.get("resources_note") or "").splitlines()
                            if ln.startswith("University: ")), "")
         campus.tools("practice:" + sid, "quiz", dict(
-            name=study.title(practice_key[1]), subject=plan["domain"], level=plan["level"], university=university))
+            name=study.title(practice_key[1]), subject=plan["domain"], level=plan["level"],
+            university=university, resources=plan.get("resources_note") or ""))
     with right:
         if len(items) != len(done) or ss.focus:
             focus_timer(sid, plan.get("minutes", 30))

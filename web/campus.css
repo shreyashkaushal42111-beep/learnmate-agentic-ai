@@ -78,3 +78,42 @@
 .heat i[data-n="1"]{background:#92c8b2}.heat i[data-n="2"]{background:#4eaa90}.heat i[data-n="3"]{background:#17685b}
 @media(max-width:840px){.campus .welcome-grid{grid-template-columns:1fr}.constellation{display:none}.lm-metrics>div{padding:13px}}
 @media(max-width:630px){.lm-metrics{grid-template-columns:1fr 1fr;gap:8px}.lm-metrics>div:last-child{grid-column:1/-1}.lm-metrics strong{font-size:20px}.heat{max-width:none}.heat i{height:10px}.campus .edit-grid{grid-template-columns:1fr}.campus .modes button{font-size:13px}.campus .lineup button{flex:1 1 auto}.campus .date-row{grid-template-columns:1fr}.campus .story-label textarea{min-height:135px}}
+
+.campus :is(.semester-slot,.term-custom,.term-result,.term-card,.term-draft){display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.campus :is(.saved-term,.term-result,.term-draft,.term-options,.term-feedback,.term-school,.message):empty{display:none}
+.campus .term-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,26%);gap:12px}
+.campus .semester-slot em{font-style:normal;color:#b53936}
+.campus .term-field{position:relative;min-width:0}
+.campus .term-options{position:absolute;z-index:5;left:0;right:0;top:76px;background:white;box-shadow:0 12px 27px #162f3729;border:1px solid #c4ded7;max-height:min(265px,40vh);overflow-y:auto;border-radius:13px;padding:4px}
+.campus .term-options button{display:block;text-align:left;overflow-wrap:anywhere;border:none;padding:10px;width:100%;font-size:14px}
+.campus .term-options button:focus{outline-offset:-3px}
+.campus .term-card{padding:16px;border:1px solid #cfe4dc;background:#f5faf7;border-radius:16px;gap:9px}
+.campus .term-card h3{line-height:1.3}
+.campus .term-subjects label{display:flex;align-items:flex-start;gap:9px;padding:8px 0;font-weight:500;border-top:1px solid #dcebe6;overflow-wrap:anywhere}
+.campus .term-subjects b{color:#146653;font-size:13px;margin-right:4px}
+.campus .term-subjects input{margin-top:2px}
+.campus .term-school{font-size:13px;margin-top:5px}
+.campus .term-sources{font-size:14px;overflow-wrap:anywhere}
+.campus .term-sources a{display:inline-block;max-width:100%;margin:3px 4px 3px 0;text-align:left;padding:5px 9px;border-radius:8px;background:#e5f2ee;text-decoration:none;overflow-wrap:anywhere}
+.campus .term-sources a:hover{background:#d2eae2;text-decoration:underline}
+.campus .term-sources p,.campus .term-search{margin-top:8px}
+.campus .term-sources h4{margin:9px 0 4px}
+.campus .term-search{font-size:13px;color:#425e57}
+.campus .term-feedback{background:#faf1dd;border-radius:12px;padding:11px 14px;color:#6c4d27}
+.campus .term-draft{background:#eeedf9;padding:14px;border-radius:14px}
+.campus .term-draft p{color:#3c4167;font-weight:600}
+.campus .term-custom{border-top:1px solid #dce7e1;padding-top:14px}
+@media(max-width:530px){.campus .term-fields{grid-template-columns:minmax(0,1fr)}.campus .term-card{padding:12px}.campus .term-options{top:74px}.campus .modes button:first-child{flex-basis:100%}}
+
+.campus .welcome-grid aside{align-self:start}
+.campus :is(.term-profile[open],.term-file,.term-range){display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.campus .term-profile{padding:12px 14px;background:#f1f5fb;border-radius:13px}
+.campus .term-profile summary{font-size:14px;color:#345475;margin:0}
+.campus .term-file{background:#f0f6f4;padding:12px;border-radius:13px}
+.campus :is(.saved-term,.quick-material):not(:empty){margin:10px 0}
+.campus .quick-material:empty,.campus.saved-sources:empty{display:none}
+.campus .grade,.campus .quiz-advice{display:grid;gap:10px;white-space:pre-wrap}
+.campus .quiz-advice:not(:empty){font-weight:400;background:#eff7f3;border-radius:12px;padding:12px}
+.campus .term-profile .voice-row{margin:3px 0}
+.campus .term-options button:active{background:#d9f1e4}
+.campus .term-file input{overflow:hidden}

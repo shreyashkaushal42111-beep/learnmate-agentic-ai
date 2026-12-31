@@ -1,4 +1,5 @@
 import {mountPlanner,mountPractice,metricMarkup,saveSheet} from "./campus.js";
+import {showSavedSemester} from "./semester.js";
 import {createTutor} from "./tutor.js";
 import {mountTimer} from "./focus.js";
 import {weekProgress,lessons,title,complete,review,revise,dateKey} from "./study.js";
@@ -160,9 +161,10 @@ function today() {
 }
 
 function planView(){
-  return `<section class="stack"><div class="between"><div><small>Project</small><h2>${safe(plan.project)}</h2></div>
+  return `<section class="stack"><div class="between"><div><small>Study goal</small><h2>${safe(plan.project)}</h2></div>
     ${button("pdf","Download plan as PDF","primary")}</div>
     ${plan.desktop?'<p class="muted">'+safe(plan.desktop.title)+' · '+plan.desktop.weeks.length+' weeks</p>':""}
+    <div class="campus saved-sources"></div>
     ${planNotes()}
     <div class="between"><input type="search" id="search" placeholder="Search topics and activities" aria-label="Find a topic">
     <label class="time">Session length<select id="minutes">${Object.keys(catalog.times).map(n=>'<option value="'+n+'" '+(Number(n)===plan.minutes?'selected':'')+'>'+n+' min</option>').join("")}</select></label></div>
@@ -244,10 +246,11 @@ function draw(){
     }
     $("#no-notes").hidden=matches>0;
   };
+  if($(".saved-sources"))showSavedSemester($(".saved-sources"),plan.desktop?.resources);
   if($("#practice-block")){
     const item=undo||active();
     mountPractice($("#practice-block"),{subject:plan.subject,level:plan.level,name:item.name,
-      university:plan.desktop?.resources?.match(/^University: (.+)$/m)?.[1]||""});
+      resources:plan.desktop?.resources,university:plan.desktop?.resources?.match(/^University: (.+)$/m)?.[1]||""});
   }
   if($("#ai-tutor")){
     const data=tutorData();

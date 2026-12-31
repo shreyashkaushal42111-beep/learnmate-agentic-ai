@@ -10,8 +10,9 @@ import {retrieve, promptFor, languageFor, directAnswer, calculate} from "../_sit
 import {weekProgress} from "../_site/study.js";
 import {readPlan,changes,guestCandidates,syncQueue,desktopPlans,comparePlans} from "../_site/sync.js";
 
-import {findPapers,readOutline,planDraft,buildCustom,paceData,quizData,officialDomain,worksheetPDF} from "../_site/campus.js";
+import {quizReview,quizCoaching,roadmapRequest,enhancedOutline,studyAlternatives,findPapers,readOutline,planDraft,buildCustom,paceData,quizData,officialDomain,worksheetPDF} from "../_site/campus.js";
 import {streamAnswer} from "../_site/online.js";
+import {semesterPageRange,pdfTextLines,studyWindow,universityMatches,exactUniversity,semesterMatch,semesterPrompt,semesterSchedule,semesterDraft,relatedDocuments,termResources,termLink} from "../_site/semester.js";
 import worker,{messagesFor,studyTask} from "../worker/tutor.mjs";
 
 const site = new URL("../_site/",import.meta.url);
@@ -21,7 +22,7 @@ const create=(subject,level,project)=>({
 });
 
 test("Only the browser app and public data are published",()=>{
-  assert.deepEqual(fs.readdirSync(site).sort(),["account.js","app.css","app.js","book.svg","campus.css","campus.js","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","logo.svg","online.js","papers.json","pdf.js","study.js","sync.js","tutor.css","tutor.js"]);
+  assert.deepEqual(fs.readdirSync(site).sort(),["academic-links.json","account.js","app.css","app.js","book.svg","campus.css","campus.js","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","logo.svg","online.js","papers.json","pdf.js","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt","semester.js","semesters.json","study.js","sync.js","tutor.css","tutor.js","universities.json"]);
   assert.equal(Object.keys(catalog.lessons).length,140);
   assert.deepEqual(catalog.times["30"],[10,15,5]);
 });
@@ -411,4 +412,127 @@ test("The searchable directory contains unique academic PDFs and maintains sourc
     assert.ok(findPapers(items,school,word).length,school);
   }
   assert.equal(findPapers(items,"GATE","BANS183").length,0);
+});
+
+const schools=JSON.parse(fs.readFileSync(new URL("universities.json",site)));
+const termIndex=JSON.parse(fs.readFileSync(new URL("semesters.json",site)));
+const documents=JSON.parse(fs.readFileSync(new URL("academic-links.json",site)));
+const university=q=>exactUniversity(universityMatches(schools,q));
+
+test("Nationwide directory resolves unique names and aliases without guessing",()=>{
+  assert.ok(schools.length>=1400);
+  assert.equal(new Set(schools.map(x=>x[0])).size,schools.length);
+  assert.ok(new Set(schools.map(x=>x[2])).size>=34);
+  for(const [alias,state] of [["d.u.","Delhi"],["LU","Uttar Pradesh"],["VTU","Karnataka"],["Anna University","Tamil Nadu"],["SPPU","Maharashtra"],["MAKAUT","West Bengal"],["CUSAT","Kerala"],["JNTUH","Telangana"]]){
+    assert.equal(university(alias)?.[2],state,alias);
+  }
+  assert.equal(university("University"),null);
+  assert.equal(university("Unknown university"),null);
+  assert.equal(exactUniversity(universityMatches([...schools,university("DU")],"DU")),null);
+  for(const [domain,records] of Object.entries(documents)){
+    assert.ok(schools.some(r=>r[3]===domain));
+    for(const [kind,label,url] of records){
+      assert.ok(["syllabus","pyq"].includes(kind)&&label&&termLink(label,url));
+      const host=new URL(url).hostname,base=domain.replace(/^www\./,"");
+      assert.ok(host===base||host.endsWith("."+base));
+    }
+  }
+});
+
+test("Paper codes cannot leak between universities, schemes or semesters",()=>{
+  const match=(name,degree,term)=>semesterMatch(termIndex,university(name)[0],degree,term);
+  const aktu=match("AKTU","B.Tech CSE","3"),vtu=match("VTU","BE CSE","3");
+  assert.equal(aktu.rows[0].code,vtu.rows[0].code);
+  assert.ok(aktu.rows[0].papers.length);
+  assert.equal(vtu.rows[0].papers.length,0);
+  assert.equal(vtu.exams.length,2);
+  const ign=match("IGNOU","M.C.A.","1");
+  assert.ok(ign.rows.some(r=>r.papers.some(([,url])=>url.endsWith("/MCS-211.pdf"))));
+  assert.ok(!match("IGNOU","MCA","2").rows.some(r=>r.papers.some(([,url])=>url.endsWith("/MCS-211.pdf"))));
+  assert.notEqual(match("DU","B.Com","1").program.key,match("DU","B.Com. (Hons)","1").program.key);
+  assert.equal(match("Anna University","CSE","12"),null);
+  assert.equal(match("VTU","BSc CS","3"),null);
+  assert.equal(match("JNU","MCA","1"),null);
+  const related=[["syllabus","B.Sc. Biology Semester IV",""],["pyq","BSc Biology 2nd sem",""]];
+  assert.deepEqual(relatedDocuments(related,"BSc Biology","4"),related.slice(0,1));
+  assert.equal(termLink("click","javascript:alert(1)"),"");
+  assert.equal(termLink("click","https://user@example.org"),"");
+  assert.ok(!termResources({course:"<img>",university:"<script>",semester:"4"}).includes("<script>"));
+});
+
+test("Every indexed semester creates a syncable plan retaining the exact source subjects",()=>{
+  let count=0;
+  for(const [id,programs] of Object.entries(termIndex.programs)){
+    const university=schools.find(x=>x[0]===id)[1];
+    for(const p of programs)for(const [semester,subjects] of Object.entries(p.terms)){
+      const match=semesterMatch(termIndex,id,p.title,semester);
+      assert.equal(match?.program.key,p.key,p.title);
+      assert.ok(termLink("Syllabus",match.source));
+      const info={course:p.title,semester,university,source:match.source,minutes:30,marker:"Semester source: "+id+"|"+p.key+"|"+semester};
+      const groups=semesterSchedule(match.rows);
+      const prompt=semesterPrompt(info,groups);
+      assert.ok(prompt.length<=5200);
+      const draft=semesterDraft(info,groups,{weeks:[{title:"Invented course",task:"off topic"}]});
+      assert.equal(draft.ai,false);
+      const item=buildCustom({...draft,minutes:30},crypto.randomUUID());
+      assert.ok(readPlan(catalog,item),p.key+" semester "+semester);
+      assert.ok(item.desktop.resources.includes(info.marker));
+      assert.deepEqual(draft.rows.slice(0,subjects.length).map(r=>r.topic),subjects.map(([k,t])=>(k+" · "+t).replaceAll(":"," –")));
+      assert.ok(!draft.rows.some(r=>r.task==="off topic"));
+      count++;
+    }
+  }
+  assert.ok(count>=693);
+});
+
+test("Draft tasks match the week number, independent of model ordering or elective removal",()=>{
+  const match=semesterMatch(termIndex,"U-0120","BSc CS","1");
+  const groups=semesterSchedule(match.rows.slice(1));
+  const info={course:"CS",semester:"1",university:"DU",minutes:45};
+  const weeks=groups.map((_,i)=>({title:"W"+(i+1),explain:"Example",task:"Exercise "+(i+1)})).reverse();
+  const draft=semesterDraft(info,groups,{weeks});
+  assert.ok(draft.ai);
+  assert.equal(draft.rows[0].task,"Exercise 1");
+  assert.ok(!semesterPrompt(info,groups).includes(match.rows[0].title));
+  assert.ok(draft.rows[0].topic.includes(match.rows[1].title));
+  assert.ok(!draft.rows.some(r=>r.topic.includes(match.rows[0].title)));
+});
+
+test("Personalisation keeps prior topics in order and respects the learner’s study window",()=>{
+  const outline=readOutline("[x] Mean\nVariance\nStandard deviation\nProbability");
+  const request=roadmapRequest(outline,"Statistics","Variance is confusing",45);
+  assert.match(request.text,/Variance is confusing/);
+  assert.match(request.text,/already studied/);
+  assert.match(request.text,/45 minutes/);
+  const weeks=outline.map((r,i)=>({title:"W"+r.week,task:"Work on "+r.topic,explain:"Example "+i}));
+  const enhanced=enhancedOutline(outline,request,{weeks});
+  assert.deepEqual(enhanced.map(x=>[x.topic,x.week,x.known]),outline.map(x=>[x.topic,x.week,x.known]));
+  assert.equal(enhanced[1].task,"Work on Variance");
+  assert.throws(()=>enhancedOutline(outline,request,{weeks:[]}));
+  assert.equal(studyWindow("2026-12-01","2026-12-31"),5);
+  assert.equal(semesterSchedule(Array(10).fill({title:"lesson"}),5).length,5);
+  assert.equal(semesterSchedule(Array(140).fill({title:"lesson"})).flat().length,140);
+});
+
+test("PDF intake matches standalone semester headings and leaves uncertain ranges for review",()=>{
+  assert.deepEqual(pdfTextLines([{str:"ABC",transform:[0,0,0,0,0,12]},{str:"Biology",hasEOL:true,transform:[0,0,0,0,0,12]},{str:"PAGE 3"}]),["ABC Biology"]);
+  const pages=[["Semester – I"],["Semester II"],["Units 4 and 5"],["Third Semester"]];
+  assert.deepEqual(semesterPageRange(pages,"2"),[2,3]);
+  assert.deepEqual(semesterPageRange([["4th SEMESTER"],["Semester V"]],"4"),[1,1]);
+  assert.equal(semesterPageRange(pages,"7"),null);
+  assert.ok(studyAlternatives("Human physiology")[0][1].includes("openstax.org"));
+  assert.ok(studyAlternatives("Data structures")[0][1].endsWith(".pdf"));
+  assert.deepEqual(studyAlternatives("No matching resource"),[]);
+});
+
+test("A quiz review teaches from missed answers without attaching private notes",()=>{
+  const qs=Array.from({length:3},(_,i)=>({question:"Question "+i,options:["A","B","C","D"],answer:i,why:"reason"}));
+  const result=quizReview(qs,["0","3","2"]);
+  assert.equal(result.score,2);
+  assert.equal(result.missed.length,1);
+  assert.throws(()=>quizReview(qs,[0,1]));
+  const body=quizCoaching({subject:"BCA",name:"Graphs",level:"beginner",notes:"private"},result.missed,"Hindi");
+  assert.match(body.question,/Question 1 \/ D \/ B/);
+  assert.doesNotMatch(JSON.stringify(body),/private|Question 0|Question 2/);
+  assert.doesNotThrow(()=>messagesFor(body));
 });

@@ -128,7 +128,7 @@ export function directAnswer(question,info,lang,includeNotes){
 export function promptFor(data,info,query,language,turns=[]){
   const {target,focus,notes,next,finished,total,matched}=info;
   const explicit=/\b(this lesson|lesson|progress|plan|week|project|course|practice|quiz|my course|mera|mere|isko|yeh|ye)\b|इसे|यह|मेरे|पाठ|सप्ताह|प्लान|नोट|^explain with an example$/i.test(query);
-  const related=matched||explicit||mentionNotes.test(query);
+  const related=matched||explicit||mentionNotes.test(query)||/\b(syllabus|semester|pyq|stuck|struggling|revise|roadmap|samajh|dikkat|restart)\b|समझ|दिक्कत|सिलेबस|सेमेस्टर/i.test(query);
   const context={level:CLIP(data.level,50)};
   if(related){
     Object.assign(context,{subject:CLIP(data.subject,100),lesson:CLIP(target.name,160),week:target.week,
@@ -138,7 +138,7 @@ export function promptFor(data,info,query,language,turns=[]){
       Object.assign(context,{project:CLIP(data.project,110),progress:finished+"/"+total,
         current:CLIP(focus.name,160),next:CLIP(next?.name||"Complete",160),task:CLIP(target.task,180)});
     }
-    if(/plan|schedule|week|revise|roadmap|पूरे|प्लान|हफ्त|सप्ताह/i.test(query)){
+    if(/plan|schedule|week|revise|roadmap|syllabus|semester|pyq|सिलेबस|सेमेस्टर|पूरे|प्लान|हफ्त|सप्ताह/i.test(query)){
       context.outline=CLIP(data.rows.map(r=>"W"+r.week+" "+r.name+(r.done?" ✓":"")).join(", "),750);
     }
   }
