@@ -2,7 +2,20 @@
 
 **[Open LearnMate](https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/)** · [Run locally](#start-locally)
 
-LearnMate turns a project goal into an eight-week study plan. Choose a starting level or take a short assessment, pick a project and set aside 15, 30, 45 or 60 minutes per session. Each lesson includes a worked idea, a practical exercise and a question to answer from memory.
+LearnMate helps students beyond Class 12 turn a degree, exam or career goal into a study routine. Describe your situation by voice or text. Bring a roadmap from a teacher, a video or a university syllabus, or build one with the AI tutor. Use the same plans on mobile and desktop.
+
+## Start with your own course
+
+- Choose **Talk it through** and describe your degree, semester, prior knowledge, resources and sticking points. **Find my starting point** asks follow-up questions. They are optional. **Build plan now** takes you straight to an editable draft.
+- Choose **Use my roadmap** to paste one topic per line or open a text or Markdown file. Up to 140 topics are grouped into at most eight weeks in their original order. To use a video or external PDF, copy its topic list and save the link under **Where you study now**.
+- Choose your start and target dates, adjust the activities and mark prior learning before saving. The goal score is the percentage of topics completed. Streaks count days with dated completions and exclude topics marked as already known. The activity grid covers the last 28 days. Scores are personal.
+- Each lesson has a **Quick quiz & assignment** option. Check three answers with explanations and save the practice assignment as a PDF. Practice sets are generated on demand. They are separate from university exam papers.
+
+## Study resources
+
+Open **Find a syllabus, past papers or lessons** from the planner, a lesson or AI Tutor. Search by course, paper code, subject or year. The directory links to public documents from [Delhi University](https://www.du.ac.in/index.php?page=nep-ugcf-2022-syllabi), [Anna University](https://cac.annauniv.edu/aidetails/revision_ai_ug_cands_2025ft.html), [IGNOU](https://webservices.ignou.ac.in/Pre-Question/), [GATE](https://gate2027.iitm.ac.in/download) and medical colleges. It stores titles and URLs. Each institution controls availability and may change its links. Check the course code, regulation and academic year before relying on a document.
+
+For other institutions enter a university name, choose **Look up university** and confirm the website. The directory uses [Wikidata](https://www.wikidata.org/) for additional names and websites. The study links open searches for syllabi, past papers, PDFs and alternative lectures. Search results are external and coverage varies.
 
 ## Pick up where you left off
 
@@ -65,14 +78,15 @@ The dashboard shows the current week, course completion and topics finished in e
 
 ### Ask a study question
 
-Open a plan and choose **AI Tutor → Enable AI**. The first setup downloads about 533 MB of model weights per browser and site. Use Wi-Fi and keep the tab open. Each verified piece is cached where storage permits. Reopening after clearing site data may require a fresh download. The first answer can take a little longer on a phone or a device without a supported GPU.
+Open a plan and select **AI Tutor**. Type your question or choose **Speak**, record up to one minute, then check the transcript before sending. Use Hindi, English or Hinglish and try follow-up questions. Support for other languages varies. Online answers stream as they arrive. No local AI model or personal API key is required.
 
-Try “Explain my notes using a new example”, “मेरे नोट्स के हिसाब से यह कैसे काम करता है?” or “What is a weighted average?”. You can ask follow-up questions, pause generation with **Stop**, or choose **Clear chat**. Turn **Use notes** off to start a fresh conversation without lesson notes. Progress and next-step questions work without downloading a model.
+For example, ask “Explain this with a worked example” or “मेरे नोट्स में दी हुई बात को सरल भाषा में समझाओ”. Choose **Use notes** to let the tutor use short extracts from this plan. The control starts off and switching it clears the conversation. **Stop** cancels a reply. **Clear chat** removes the conversation. Simple calculations and exact progress queries run locally. Verify important explanations with your course materials.
 
-The tutor uses [Qwen3.5 0.8B](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF) locally through [Wllama](https://github.com/ngxson/wllama). It selects relevant excerpts from the open plan, including up to three short notes. Questions and chat history are never sent to an AI service or stored in the synced plan. Your signed-in plans and notes still sync as usual. Changing plans or signing out clears the conversation. The AI can make mistakes, especially on complex topics. Verify important answers with course materials.
-- **My plans** opens saved profiles or starts another plan. A short identifier distinguishes profiles with the same name.
+### Online processing
 
-There are 140 lessons across Frontend Development, Data Science, UI/UX Design, Cloud Computing and Cybersecurity. Each subject has beginner, intermediate and advanced plans. The weekly structure is a guide. Each topic can take more than one session.
+- The browser sends a question, relevant lesson details and up to two prior exchanges to a [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/data-usage/) endpoint. Enabling **Use notes** allows up to three note excerpts and a short study background. Your Firebase identity and full account database are excluded.
+- Clips are sent for transcription when recording stops. Cancel a recording before stopping it to discard the clip. Plain text entry works without microphone access. Leave out private contact details and sensitive information, including patient records.
+- The planner sends the study description and optional context you enter when you ask for guidance or a generated draft. The saved roadmap includes study background, sources and goals. The Worker has no database connection. It limits requests per network address and the free service has a shared daily allowance. AI and transcription require internet access.
 
 ## Data and privacy
 
@@ -93,7 +107,8 @@ The local app is a personal workspace. Anyone with access to the same running in
 | `study.py` | Session timing, plan structure, topic lookup and review queues |
 | `data/courses.json`, `data/lessons.json` | Ordered subjects, projects and lesson cards keyed by topic title |
 | `agent.py` | Placement, coaching and project adjustments |
-| `web/tutor.js`, `web/tutor.css`, `static/` | Shared bilingual tutor, note selection, model verification and browser inference |
+| `web/tutor.js`, `web/online.js`, `worker/` | Study context, speech transcription, streaming replies and hosted AI |
+| `web/campus.js`, `campus.py`, `web/papers.json` | Personal roadmaps, activity, quiz, worksheets and resource directory |
 | `memory.py`, `roadmap_pdf.py` | Local progress, notes, review scheduling and PDF downloads |
 | `build_site.py`, `web/` | Browser app and public curriculum export for GitHub Pages |
 | `web/account.js`, `web/cloud.js`, `web/sync.js` | Sign-in, account switching, selective imports and per-plan sync |
@@ -102,6 +117,8 @@ The local app is a personal workspace. Anyone with access to the same running in
 Run `python -m unittest discover -s tests -v` to check curriculum coverage, saved progress, review scheduling, coaching, local planning and the Streamlit workflow with a temporary database.
 
 ## Web deployment
+
+For an independent installation, configure your exact Pages origin in `worker/tutor.mjs`, then run `npx wrangler deploy --config worker/wrangler.jsonc` from an authorized Cloudflare account. Set the resulting HTTPS origin in `web/online.js` and in the content security policy of `web/index.html`. Update the desktop directory URL in `web/campus.js`. Keep credentials outside the repository. Worker releases are separate from the static GitHub Pages workflow.
 
 On each push to `main`, [GitHub Actions](.github/workflows/pages.yml) runs the Python tests, builds the browser app and checks it with Node.js 24. GitHub Pages publishes only the files in `_site/` after the checks pass.
 

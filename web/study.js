@@ -7,7 +7,7 @@ export function lessons(catalog, plan) {
     const name = title(topic);
     const id=w.week+":"+(plan.desktop?index+1:name);
     const card=Object.hasOwn(catalog.lessons,name)?catalog.lessons[name]:{
-      intro:topic+". Start with one example you can explain.",
+      intro:topic.includes(":") ? topic.slice(topic.indexOf(":")+1).trim() : "Start by explaining "+topic+" in your own words. Ask the tutor for a worked example.",
       practice:w.hands_on_task || "Create an example and check the result.",
       question:"How would you explain "+name+" to a classmate?",
       answer:"Name the problem, show one example and explain how you would check the result."

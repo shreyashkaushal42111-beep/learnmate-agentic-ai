@@ -1,0 +1,492 @@
+import {online,dictation,friendlyError} from "./online.js";
+
+const esc=v=>String(v??"").replace(/[&<>"']/g,k=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[k]));
+const cut=(s,n)=>typeof s==="string"?s.trim().slice(0,n):"";
+const oneLine=(s,n)=>cut(s,n).replace(/\s+/g," ");
+const textInput=(name,label,value="",max=100)=>'<label>'+esc(label)+'<input name="'+name+'" maxlength="'+max+'" value="'+esc(value)+'"></label>';
+const action=(name,label,active=false)=>'<button type="button" data-do="'+name+'" class="'+(active?"main-act":"")+'">'+esc(label)+'</button>';
+const levels=["beginner","intermediate","advanced"];
+const policy="Cloudflare processes text you submit for AI help and clips you choose to transcribe. Leave out personal or patient details.";
+const errMsg=e=>e.message.startsWith("Please ")||e.message.startsWith("Use ")?e.message:friendlyError(e);
+
+export function readOutline(raw){
+  const lines=raw.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
+  if(lines.length===0||lines.length>140)throw Error("Please use 1–140 lines, one topic per line.");
+  if(lines.some(t=>t.length>990||/^https?:\/\/\S+$/i.test(t)))throw Error("Please paste the actual topic list, up to 990 characters per line. A link alone does not contain a syllabus.");
+  return lines.map((line,i)=>{
+    const known=/^(?:[-*]\s*)?\[[xX]\]\s*/.test(line);
+    const topic=line.replace(/^(?:[-*]\s*)?\[[xX ]\]\s*/,"").trim()||line;
+    return {topic,known,week:Math.floor(i*Math.min(lines.length,8)/lines.length)+1,task:"Explain "+topic.split(":")[0].slice(0,110)+" from memory, then work through an example and check it against your source."};
+  });
+}
+
+export function planDraft(result){
+  if(!Array.isArray(result.weeks)||!result.weeks.length||result.weeks.length>8)throw Error("Please retry with a clearer goal or paste your own roadmap.");
+  return result.weeks.map((w,i)=>{
+    const title=oneLine(w.title,155),task=cut(w.task,800),intro=cut(w.explain,760);
+    if(!title||!task)throw Error("Please retry with a clearer goal or paste your own roadmap.");
+    return {topic:title.replaceAll(":"," –")+(intro?": "+intro:""),week:i+1,task,known:false};
+  });
+}
+
+export function buildCustom(d,id){
+  const subject=oneLine(d.subject,80),project=oneLine(d.goal,500);
+  if(!subject||!project)throw Error("Please enter your subject and goal.");
+  if(d.start&&d.target&&d.start>d.target)throw Error("Please choose a deadline after your start date.");
+  if(!d.rows?.length||d.rows.length>140)throw Error("Please check your topics.");
+  const weeks=[],done={};
+  for(const row of d.rows){
+    const topic=cut(row.topic,1000);
+    if(!topic)throw Error("Please fill in every topic.");
+    if(row.week===weeks.length+1&&row.week<=8){
+      weeks.push({week:row.week,theme:topic.split(":")[0].slice(0,135),topics:[],
+        hands_on_task:cut(row.task,1500),estimated_hours:null});
+    }
+    const w=weeks.at(-1);
+    if(!w||w.week!==row.week||w.topics.includes(topic))throw Error("Please check for duplicates in the same week.");
+    w.topics.push(topic);
+    if(row.known)done[w.week+":"+w.topics.length]={stage:0,due:null};
+  }
+  const level=levels.includes(d.level)?d.level:"beginner";
+  const resources=[d.university&&"University: "+oneLine(d.university,120),
+    d.start&&"Start: "+d.start,d.target&&"Target: "+d.target,d.source&&"Source: "+oneLine(d.source,350),
+    cut(d.advice,750),cut(d.background,4100)].filter(Boolean).join("\n");
+  return {id,name:"Learner",subject,project,minutes:[15,30,45,60].includes(d.minutes)?d.minutes:30,level,done,notes:{},tasks:{},history:[],
+    desktop:{title:subject+" · Personal roadmap",resources,revision:"",profileLevel:level,savedAt:new Date().toISOString(),feedback:[],weeks}};
+}
+
+export function asDay(date){
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+}
+
+export function paceData(times,total,completed,now=new Date()){
+  const days=new Map();
+  for(const stamp of times){
+    if(!stamp)continue;
+    const d=new Date(stamp);
+    if(!Number.isFinite(d.valueOf()))continue;
+    const key=asDay(d);
+    days.set(key,(days.get(key)||0)+1);
+  }
+  const day=n=>asDay(new Date(now.getFullYear(),now.getMonth(),now.getDate()-n));
+  const recent=Array.from({length:28},(_,i)=>({date:day(27-i),count:days.get(day(27-i))||0}));
+  let streak=0,best=0,run=0,last;
+  for(const key of [...days.keys()].filter(k=>k<=day(0)).sort()){
+    const stamp=Date.parse(key);
+    run=last===stamp-86400000?run+1:1;
+    last=stamp;best=Math.max(best,run);
+    if(key===day(0)||key===day(1))streak=run;
+  }
+  return {recent,streak,best,remaining:total-completed,score:total?Math.floor(100*completed/total):0};
+}
+
+export function metricMarkup(times,total,count,resources="",now=new Date()){
+  const {recent,streak,best,remaining,score}=paceData(times,total,count,now);
+  const target=resources.match(/^Target: (\d{4}-\d\d-\d\d)$/m)?.[1];
+  const start=resources.match(/^Start: (\d{4}-\d\d-\d\d)$/m)?.[1];
+  const today=asDay(now),days=Math.round((Date.parse(target)-Date.parse(start>today?start:today))/86400000)+1;
+  const goal=remaining===0?"Goal complete":start>today?"Start "+start:days>0?Math.ceil(remaining/days)+" topics/day by "+target:remaining+" topics left";
+  const rank=score===100?"Completed":score>=75?"Final stretch":score>=50?"Halfway":score>=25?"Building momentum":score>0?"In progress":"Ready to start";
+  return `<div class="lm-metrics">
+    <div><small>Goal score</small><strong>${score}/100</strong><span>${esc(rank)} · ${esc(goal)}</span></div>
+    <div><small>Study streak</small><strong>${streak} ${streak===1?"day":"days"}</strong><span>Personal best · ${best}</span></div>
+    <div><small>Last 28 days</small><div class="heat">${recent.map(x=>`<i title="${x.date} · ${x.count} topics completed" aria-label="${x.date}, ${x.count} completions" data-n="${Math.min(3,x.count)}"></i>`).join("")}</div><span>${recent.filter(x=>x.count).length} active days · topic completions</span></div>
+  </div>`;
+}
+
+export function mountPlanner(root,created){
+  let controller,draft=[],stage=0,activeVoice=[],background="",advice="",mode="goal";
+  const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
+  root.innerHTML=`<section class="campus intake">
+    <div class="welcome-grid">
+    <div class="story">
+      <div class="eyeline">University &amp; career study</div>
+      <h1>Where are you in your studies?</h1>
+      <p>Start with any subject after Class 12. Tell me what you know and where you’re stuck.</p>
+      <div class="modes">${action("goal","Talk it through",true)}${action("own","Use my roadmap")}</div>
+      <label class="story-label"><b>What would you like help with?</b>
+        <textarea name="story" maxlength="3000" rows="5" placeholder="I’m in my second year of BSc. I know averages, but standard deviation is confusing. I have four weeks to prepare…"></textarea>
+      </label>
+      <div class="speech"></div>
+      <div class="import-box" hidden><label>Paste your plan or syllabus, one topic per line
+        <textarea name="outline" rows="6" maxlength="60000" placeholder="Cell structure&#10;Cell division&#10;Genetics"></textarea></label>
+        <label>Or open a text file<input type="file" accept=".txt,.md,text/plain,text/markdown"></label>
+        <p>We keep your order. Mark topics you already know in the preview.</p></div>
+      <div class="follow-up"></div>
+      <div class="lineup">${action("guide","Find my starting point",true)}${action("make","Build plan now")}${action("import","Preview my roadmap",true)}</div>
+      <div role="status" class="message"></div>
+      <div class="privacy">${policy}</div>
+    </div>
+    <aside><div class="constellation" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <h2>Make it yours</h2>
+      ${textInput("university","University or institution","",120)}
+      ${textInput("source","Where you study now · book, channel or link","",350)}
+      <div class="date-row"><label>Start or resume<input type="date" name="start" value="${asDay(new Date())}"></label>
+      <label>Target date<input type="date" name="target"></label></div>
+      <label>Study time per session<select name="minutes">${[15,30,45,60].map(n=>`<option value="${n}" ${n===30?"selected":""}>${n} minutes</option>`).join("")}</select></label>
+      <p>These details are optional. You can edit your plan before saving.</p>
+    </aside></div>
+    <div class="preview-plan" hidden></div>
+    <div class="finder"></div>
+  </section>`;
+  const input=n=>$('[name="'+n+'"]'),get=n=>input(n)?.value.trim()||"",act=n=>$('[data-do="'+n+'"]');
+  const story=input("story"),outline=input("outline"),follow=$(".follow-up"),panel=$(".preview-plan"),msg=$(".message");
+  activeVoice.push(dictation($(".speech"),story));
+  resourceFinder($(".finder"),{});
+  input("university").onchange=()=>resourceFinder($(".finder"),{university:get("university")});
+  function busy(value){
+    for(const node of all(".welcome-grid button:not(.voice-row button), .welcome-grid input, .welcome-grid textarea, .welcome-grid select"))node.disabled=value;
+    $(".speech").hidden=value;
+    msg.textContent=value?"Preparing your next step…":"";
+  }
+  function choose(key){
+    mode=key;
+    const own=key==="own";
+    act("goal").classList.toggle("main-act",!own);
+    act("own").classList.toggle("main-act",own);
+    $(".import-box").hidden=!own;
+    $(".story-label b").textContent=own?"What are you preparing for?":"What would you like help with?";
+    act("guide").hidden=own||stage===1;
+    act("import").hidden=!own;
+    act("make").hidden=own;
+    follow.hidden=own;
+    msg.textContent="";
+    if(own)outline.focus();
+  }
+  act("goal").onclick=()=>choose("goal");act("own").onclick=()=>choose("own");choose(mode);
+  $('input[type="file"]').onchange=async e=>{
+    const file=e.target.files[0];if(!file)return;
+    if(file.size>60000){msg.textContent="Use a smaller text file, up to 60 KB.";return;}
+    try{outline.value=await file.text();msg.textContent="Review your topics below.";}catch{msg.textContent="Please paste the topics instead.";}
+  };
+  function preview(result){
+    advice=cut(result.advice,750);
+    panel.innerHTML=`<div class="eyeline">Your draft · review before saving</div>
+      <h2>Adjust your roadmap</h2><p>${esc(advice||"Your topics stay in the order you entered them.")}</p>
+      <div class="edit-grid">${textInput("subject","Subject",cut(result.subject,80),80)}
+      <label>Starting level<select name="level">${levels.map(l=>`<option ${result.level===l?"selected":""}>${l}</option>`).join("")}</select></label></div>
+      ${textInput("goal","Goal",cut(result.goal,500),500)}
+      <p>Check topics you already know. They count toward your goal without increasing your study streak.</p>
+      ${draft.map((r,i)=>`<div class="draft-row"><label><input type="checkbox" class="prior" ${r.known?"checked":""}> Week ${r.week} · Already know</label>
+      <textarea class="new-topic" aria-label="Topic ${i+1}" rows="${r.topic.length>120?3:2}" maxlength="1000">${esc(r.topic)}</textarea>
+      ${draft[i-1]?.week!==r.week?`<label>Practice<input class="new-task" value="${esc(r.task)}" maxlength="1000"></label>`:""}</div>`).join("")}
+      <div role="alert" class="problem"></div><div class="lineup">${action("edit","Back")}${action("save","Save my plan",true)}</div>`;
+    $(".welcome-grid").hidden=true;panel.hidden=false;
+    panel.scrollIntoView({block:"start"});
+    act("edit").onclick=()=>{panel.hidden=true;$(".welcome-grid").hidden=false;};
+    act("save").onclick=()=>{
+      try{
+        const rows=all(".draft-row").map((r,i)=>({week:draft[i].week,topic:r.querySelector(".new-topic").value,
+          task:r.querySelector(".new-task")?.value||"",known:r.querySelector(".prior").checked}));
+        const d=Object.fromEntries(["subject","goal","level","start","target","source","university"].map(k=>[k,get(k)]));
+        const plan=buildCustom({...d,rows,background,advice,minutes:Number(get("minutes"))},crypto.randomUUID());
+        act("save").disabled=true;
+        created(plan);
+      }catch(e){$(".problem").textContent=errMsg(e);act("save").disabled=false;}
+    };
+  }
+  async function prepare(kind){
+    for(const stop of activeVoice)stop();
+    const own=kind==="import";
+    if(!own&&!get("story")){
+      msg.textContent="Please describe your course or goal first.";story.focus();return;
+    }
+    if(get("start")&&get("target")&&get("start")>get("target")){
+      msg.textContent="Please choose a deadline after the start date.";return;
+    }
+    background=[get("story"),...(!own?all(".reply").map((r,i)=>r.value.trim()?all(".prompt")[i].textContent+" "+r.value.trim():""):[])].filter(Boolean).join("\n");
+    const context=["University","Source","Start","Target","Minutes"].map(k=>get(k.toLowerCase())?k+": "+get(k.toLowerCase()):"").filter(Boolean).join("\n");
+    const text=(context+"\n"+background).slice(0,5200);
+    busy(true);
+    controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),45000);
+    let message="";
+    try{
+      if(own){
+        draft=readOutline(outline.value);
+        preview({subject:get("story").split(/[.।\n]/)[0]||draft[0].topic.split(":")[0],goal:get("story")||"Complete my roadmap and check each topic with practice."});
+        return;
+      }
+      const result=await online(kind,{text},controller.signal);
+      if(!root.isConnected)return;
+      if(kind==="guide"){
+        const list=result.questions||result.follow_up_questions||result.followUpQuestions||[];
+        const qs=Array.isArray(list)?list.map(x=>cut(x?.question||x,380)).filter(Boolean):[];
+        const diagnostic=cut(result.diagnostic_problem,520);
+        if(diagnostic)qs.splice(2,qs.length,diagnostic);
+        if(!qs.length)qs.push("What can you already do independently?","Show me a problem you couldn’t solve. Where did you get stuck?");
+        stage=1;act("guide").hidden=true;act("make").textContent="Build my plan";act("make").classList.add("main-act");
+        follow.innerHTML=`<h3>Let’s narrow it down</h3><p>${esc(cut(result.summary,550))}</p><p>Answer any of these or skip straight to your plan.</p>`+
+          qs.slice(0,3).map(q=>`<label><span class="prompt">${esc(q)}</span><textarea class="reply" maxlength="520" rows="2"></textarea></label><div class="reply-voice"></div>`).join("");
+        all(".reply-voice").forEach((el,i)=>activeVoice.push(dictation(el,all(".reply")[i])));
+        follow.scrollIntoView({block:"nearest"});
+      }else{
+        draft=planDraft(result);preview(result);
+      }
+    }catch(e){message=errMsg(e);}
+    finally{clearTimeout(timer);busy(false);msg.textContent=message;}
+  }
+  act("guide").onclick=()=>prepare("guide");
+  act("make").onclick=()=>prepare("plan");
+  act("import").onclick=()=>prepare("import");
+  return ()=>{controller?.abort();for(const stop of activeVoice)stop();};
+}
+
+const official=[
+  [/^(du|delhi university|university of delhi)$/i,"du.ac.in",[["DU syllabus","https://www.du.ac.in/index.php?page=nep-ugcf-2022-syllabi"],["DU question bank","https://misc.exam.du.ac.in/qbank/"]]],
+  [/ignou|indira gandhi national open/i,"ignou.ac.in",[["IGNOU papers","https://webservices.ignou.ac.in/Pre-Question/"],["Course books","https://egyankosh.ac.in/"]]],
+  [/university of mumbai|mumbai university/i,"mu.ac.in",[["Mumbai syllabus archive","https://mu.ac.in/old/syllabus-of-nep-2020.html"],["Question papers","https://mu.ac.in/old/index48f4.html?p=70226"]]],
+  [/anna university/i,"annauniv.edu",[["Academic courses","https://cac.annauniv.edu/"]]],
+  [/^aktu$|abdul kalam technical/i,"aktu.ac.in",[]],
+  [/^vtu$|visvesvaraya technological/i,"vtu.ac.in",[]],
+  [/^bhu$|banaras hindu/i,"bhu.ac.in",[]],
+  [/^jnu$|jawaharlal nehru university/i,"jnu.ac.in",[]],
+  [/^sppu$|pune university|savitribai phule/i,"unipune.ac.in",[]],
+  [/^ipu$|^ggsipu$|guru gobind singh indraprastha/i,"ipu.ac.in",[]]
+];
+const searchURL=q=>"https://www.google.com/search?q="+encodeURIComponent(q);
+const youtubeURL=q=>"https://www.youtube.com/results?search_query="+encodeURIComponent(q);
+const resourceLinks=items=>items.map(([name,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(name)+' ↗</a>').join("");
+
+export function officialDomain(value){
+  try{
+    const u=new URL(value);
+    if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.port||!/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(u.hostname))return "";
+    return u.hostname.replace(/^www\./i,"");
+  }catch{return "";}
+}
+
+export function resourceFinder(root,{university="",topic="",subject=""}){
+  root.innerHTML=`<details class="resource-box"><summary>Find a syllabus, past papers or lessons</summary>
+    <div class="indexed-papers"></div>
+    <p>Enter your university, degree, semester, paper code and year for specific results. Check the academic year before studying.</p>
+    <div class="edit-grid">${textInput("campus","University",university,120)}${textInput("paper","Course or paper",subject,140)}</div>
+    <div class="edit-grid">${textInput("unit","Topic",topic,160)}${textInput("year","Semester, paper code or year","",90)}</div>
+    <div class="lineup">${action("lookup","Look up university")}</div>
+    <div class="uni-result" role="status"></div><div class="resource-links"></div>
+    <p>Search links open the provider’s results. Availability depends on the institution. A roadmap or practice quiz is not an official paper.</p>
+  </details>`;
+  const $=s=>root.querySelector(s),value=n=>$('[name="'+n+'"]').value.trim();
+  paperFinder($(".indexed-papers"),university,subject,topic);
+  const result=$(".uni-result"),lookup=$('[data-do="lookup"]');
+  let selected="",token=0;
+  function draw(){
+    const uni=value("campus"),paper=value("paper"),year=value("year"),unit=value("unit");
+    const hit=official.find(([rx])=>rx.test(uni));
+    const domain=selected||hit?.[1]||"";
+    const target=domain?"site:"+domain:uni+" official university";
+    const scope=[target,paper,year].filter(Boolean).join(" ");
+    const q=[paper,unit].filter(Boolean).join(" ")||"college courses";
+    const direct=[...(hit?.[2]||[])];
+    if(/mbbs|anatomy|medicine|medical|physiology/i.test(q))direct.push(["MBBS curriculum PDF","https://gsuniversity.ac.in/front/pdf/mbbs-syllabus.pdf"]);
+    if(/gate|engineering|b\.?tech/i.test(q))direct.push(["GATE papers","https://gate2027.iitm.ac.in/download"]);
+    if(domain)direct.push([domain,"https://"+domain+"/"]);
+    const channel=/medicine|anatomy|mbbs|biochem|physiology/i.test(q)?"Ninja Nerd":/economics|math|statistic|calculus/i.test(q)?"Khan Academy":"NPTEL";
+    $(".resource-links").innerHTML=(direct.length?'<h4>University & exam portals</h4><div>'+resourceLinks(direct)+"</div>":"")+
+      "<h4>Search "+esc(domain||"the web")+"</h4><div>"+resourceLinks([
+        ["Syllabus",searchURL(scope+" syllabus curriculum")],
+        ["Previous papers",searchURL(scope+" previous year question paper filetype:pdf")],
+        ["Study PDFs",searchURL(scope+" "+unit+" lecture notes filetype:pdf")]
+      ])+"</div><h4>Try another explanation</h4><div>"+resourceLinks([
+        [channel+" on YouTube",youtubeURL(channel+" "+(unit||paper))],["Videos in Hindi",youtubeURL(q+" lecture Hindi")],
+        ["Videos in English",youtubeURL(q+" lecture English")],["NPTEL courses",searchURL("site:nptel.ac.in "+q)],
+        ["Open course books",searchURL("site:egyankosh.ac.in "+q+" filetype:pdf")]
+      ])+"</div>";
+  }
+  for(const node of root.querySelectorAll("input"))node.oninput=()=>{
+    if(node.name==="campus"){token++;selected="";result.textContent="";lookup.disabled=false;}
+    draw();
+  };
+  lookup.onclick=async()=>{
+    const uni=value("campus");
+    if(!uni){result.textContent="Enter a university name first.";return;}
+    const known=official.find(([rx])=>rx.test(uni));
+    if(known){selected=known[1];draw();result.textContent="Searching within "+selected;return;}
+    const version=++token;
+    result.textContent="Looking up the university on Wikidata…";lookup.disabled=true;
+    const get=async params=>(await fetch("https://www.wikidata.org/w/api.php?"+new URLSearchParams({...params,format:"json",origin:"*"}),
+      {signal:AbortSignal.timeout(10000),credentials:"omit",referrerPolicy:"no-referrer"})).json();
+    try{
+      const found=await get({action:"wbsearchentities",search:uni,language:"en",limit:6});
+      const entries=found.search.filter(x=>/^Q\d+$/.test(x.id));
+      if(!entries.length)throw Error();
+      const data=await get({action:"wbgetentities",props:"claims",ids:entries.map(x=>x.id).join("|")});
+      if(version!==token)return;
+      const choices=entries.map(item=>({...item,domain:officialDomain(data.entities[item.id]?.claims?.P856?.[0]?.mainsnak?.datavalue?.value)})).filter(x=>x.domain);
+      if(!choices.length)throw Error();
+      result.textContent="Choose the matching website from Wikidata";
+      for(const item of choices){
+        const b=document.createElement("button");b.type="button";b.textContent=item.label+" · "+item.domain;
+        b.onclick=()=>{selected=item.domain;result.textContent="Searching within "+selected;draw();};result.append(b);
+      }
+    }catch{if(version===token)result.textContent="No website confirmed. Try the full name or use the searches below.";}
+    finally{if(version===token)lookup.disabled=false;}
+  };
+  draw();
+}
+
+export function worksheetPDF(pages){
+  const bytes=s=>new TextEncoder().encode(s);
+  const blocks=[],offsets=[0];let length=0;
+  const write=value=>{const b=typeof value==="string"?bytes(value):value;blocks.push(b);length+=b.length;};
+  const obj=(n,body)=>{offsets.push(length);write(n+" 0 obj\n"+body+"\nendobj\n");};
+  write("%PDF-1.4\n");
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_,i)=>3+3*i+" 0 R").join(" ")}] >>`);
+  pages.forEach((jpeg,i)=>{
+    const n=3+3*i;
+    obj(n,`<< /Type /Page /MediaBox [0 0 595 842] /Parent 2 0 R /Resources << /XObject << /I ${n+1} 0 R >> >> /Contents ${n+2} 0 R >>`);
+    offsets.push(length);
+    write(`${n+1} 0 obj\n<< /Type /XObject /Subtype /Image /Width 1190 /Height 1684 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    write(jpeg);write("\nendstream\nendobj\n");
+    const body="q 595 0 0 842 0 0 cm /I Do Q\n";
+    obj(n+2,`<< /Length ${body.length} >>\nstream\n${body}endstream`);
+  });
+  const xref=length;
+  write("xref\n0 "+offsets.length+"\n0000000000 65535 f \n");
+  for(const offset of offsets.slice(1))write(String(offset).padStart(10,"0")+" 00000 n \n");
+  write(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(blocks,{type:"application/pdf"});
+}
+
+export function saveSheet(title,sections,filename="LearnMate-assignment.pdf"){
+  // Browser text shaping preserves Indic scripts and equations in the PDF.
+  const canvas=document.createElement("canvas");canvas.width=1190;canvas.height=1684;
+  const ctx=canvas.getContext("2d"),pages=[];
+  let y;
+  function start(){
+    ctx.fillStyle="white";ctx.fillRect(0,0,1190,1684);ctx.fillStyle="#164b45";ctx.fillRect(0,0,1190,128);
+    ctx.fillStyle="#fff";ctx.font="bold 35px sans-serif";ctx.fillText("LearnMate    /    "+title,80,79,1020);
+    ctx.fillStyle="#55726e";ctx.font="22px sans-serif";ctx.fillText("LearnMate     ·     "+(pages.length+1),80,1620);
+    y=210;
+  }
+  function flush(){
+    const img=atob(canvas.toDataURL("image/jpeg",0.91).split(",")[1]);
+    pages.push(Uint8Array.from(img,c=>c.charCodeAt(0)));
+  }
+  start();
+  for(const [heading,body] of sections){
+    for(const [idx,part] of [heading,body].entries()){
+      const style=()=>{ctx.fillStyle=idx?"#213534":"#106858";ctx.font=(idx?"29px":"bold 34px")+" sans-serif";};
+      function line(s){
+        if(y>(idx?1530:1430)){flush();start();}
+        style();ctx.fillText(s,80,y,1020);y+=idx?48:59;
+      }
+      style();
+      for(const paragraph of String(part).split("\n")){
+        let pending="";
+        for(const word of paragraph.split(/\s+/)){
+          if(pending&&ctx.measureText(pending+" "+word).width>1010){line(pending);pending="";}
+          pending+=(pending?" ":"")+word;
+        }
+        line(pending);
+      }
+      y+=idx?32:5;
+    }
+  }
+  flush();
+  const url=URL.createObjectURL(worksheetPDF(pages));
+  const link=document.createElement("a");link.href=url;link.download=filename;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+
+export function quizData(value){
+  const qs=value?.questions,assignment=value?.assignment;
+  if(!Array.isArray(qs)||qs.length!==3||!Array.isArray(assignment)||assignment.length!==3)throw Error("Please generate a fresh quiz.");
+  const questions=qs.map(q=>{
+    const question=cut(q.question,500),why=cut(q.why,650),options=Array.isArray(q.options)?q.options.map(x=>cut(x,320)):[];
+    if(!question||!why||options.length!==4||options.some(x=>!x)||new Set(options).size!==4||
+       !Number.isInteger(q.answer)||q.answer<0||q.answer>3)throw Error("Please generate a fresh quiz.");
+    return {question,why,options,answer:q.answer};
+  });
+  const tasks=assignment.map(t=>cut(t?.task||t?.question||t,660));
+  if(tasks.some(t=>!t))throw Error("Please regenerate the assignment.");
+  return {questions,tasks};
+}
+
+export function mountPractice(root,data){
+  root.innerHTML=`<div class="campus tools">
+    <div class="quiz-box"><div class="lineup">${action("quiz","Quick quiz & assignment",true)}<select aria-label="Quiz language"><option>English</option><option>Hindi</option><option>Same as topic</option></select></div>
+    <p>3 questions and a practice PDF on ${esc(data.name)}. Only the topic and course go to Cloudflare.</p>
+    <div role="status" class="quiz-status"></div><div class="quiz"></div></div>
+    <div class="finder"></div></div>`;
+  const $=s=>root.querySelector(s),quiz=$(".quiz"),btn=$('[data-do="quiz"]'),status=$(".quiz-status");
+  resourceFinder($(".finder"),{subject:data.subject,topic:data.name,university:data.university});
+  btn.onclick=async()=>{
+    btn.disabled=true;status.textContent="Writing your quiz…";
+    try{
+      const text=`Course: ${data.subject}\nLevel: ${data.level}\nTopic: ${data.name}\nQuiz language: ${$("select").value}`;
+      const {questions,tasks}=quizData(await online("quiz",{text},AbortSignal.timeout(45000)));
+      if(!root.isConnected)return;
+      const sections=[[data.name,data.subject+"   ·   "+data.level+"\nComplete all three exercises. Show your reasoning."],...tasks.map((t,i)=>["Task "+(i+1),t+"\n\n_____________________________________________________"])];
+      quiz.innerHTML=`<div class="lineup"><strong>Practice set</strong>${action("pdf","Download assignment PDF")}</div>`+
+        questions.map((q,i)=>`<fieldset><legend>${i+1}. ${esc(q.question)}</legend>${q.options.map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}"> ${esc(o)}</label>`).join("")}<p class="why"></p></fieldset>`).join("")+
+        action("grade","Check answers",true)+'<div role="status" class="grade"></div><p>AI-generated practice. Check disputed answers with your course material.</p>';
+      status.textContent="";btn.textContent="New quiz";
+      $('[data-do="pdf"]').onclick=()=>saveSheet("Assignment",sections);
+      $('[data-do="grade"]').onclick=()=>{
+        const chosen=questions.map((q,i)=>$('input[name="q'+i+'"]:checked')?.value);
+        if(chosen.includes(undefined)){$(".grade").textContent="Choose one answer for every question.";return;}
+        let score=0;
+        questions.forEach((q,i)=>{
+          const correct=Number(chosen[i])===q.answer;
+          if(correct)score++;
+          quiz.querySelectorAll(".why")[i].textContent=(correct?"Correct. ":"Review · "+q.options[q.answer]+". ")+q.why;
+        });
+        $(".grade").textContent=score+"/3 · "+Math.round(score*100/3)+"% · "+(score===3?"Try a harder problem next.":"Review the missed concepts with AI Tutor, then try a new quiz.");
+      };
+    }catch(err){status.textContent=errMsg(err);}
+    finally{btn.disabled=false;}
+  };
+}
+
+let paperData;
+const paperSources=["University of Delhi","Anna University","IGNOU","GATE","Medical colleges"];
+const normalizePaper=v=>v.toLowerCase().replace(/[^\p{L}\p{M}\d]/gu,"");
+
+export function findPapers(data,school,term){
+  const words=term.trim().split(/\s+/).map(normalizePaper).filter(Boolean);
+  return data.filter(row=>(!school||row[1]===school)&&words.every(w=>normalizePaper(row[2]+" "+row[1]).includes(w)));
+}
+
+export function paperFinder(root,uni,subject,unit){
+  const host=official.find(([rx])=>rx.test(uni))?.[1];
+  const selected=({"du.ac.in":"University of Delhi","annauniv.edu":"Anna University","ignou.ac.in":"IGNOU"})[host]||(/\bgate\b/i.test(subject)?"GATE":"");
+  root.innerHTML=`<div class="paper-shelf"><h4>Official PDF directory</h4>
+    <p>Course syllabi, university notices and past papers from selected institutions. Use the search below for other universities.</p>
+    <div class="edit-grid"><label>Source<select aria-label="Filter PDFs by source"><option value="">All sources</option>${paperSources.map(n=>`<option ${n===selected?"selected":""}>${n}</option>`).join("")}</select></label>
+    <label>Title or paper code<input type="search" aria-label="Search official PDFs" placeholder="Economics, CS, BANS-183…" maxlength="100"></label></div>
+    <div class="paper-count" role="status"></div><div class="paper-results"></div>${action("more","Show more")}</div>`;
+  const $=s=>root.querySelector(s),input=$("input"),select=$("select"),more=$("button"),count=$(".paper-count");
+  more.hidden=true;
+  let size=5;
+  function show(data){
+    const found=findPapers(data,select.value,input.value);
+    count.textContent=found.length?found.length+" matching links · Check your course and year":"No directory match. Try a shorter title or search the university below.";
+    $(".paper-results").innerHTML=found.slice(0,size).map(([kind,school,title,url])=>
+      `<a target="_blank" rel="noopener noreferrer" href="${esc(url)}"><span>${esc(school)} · ${kind==="Paper"?"Past paper":"Curriculum"} · PDF ↗</span>${esc(title)}</a>`).join("");
+    more.hidden=found.length<=size;
+  }
+  async function load(){
+    try{
+      count.textContent="Opening the directory…";
+      // Inline Streamlit modules have a blob: base URL.
+      const url=import.meta.url.startsWith("blob:")?"https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/papers.json":new URL("./papers.json",import.meta.url);
+      paperData??=fetch(url,{credentials:"omit",referrerPolicy:"no-referrer"}).then(async response=>{
+        if(!response.ok)throw Error("Directory");
+        const records=await response.json();
+        return records.filter(row=>/^https:\/\/(?:www\.du\.ac\.in|cac\.annauniv\.edu|webservices\.ignou\.ac\.in|gate2027\.iitm\.ac\.in|gsuniversity\.ac\.in|ssahe\.edu\.in|bldedu\.ac\.in)\/.+\.pdf$/i.test(row[3]));
+      });
+      const data=await paperData;
+      if(!input.value){
+        const match=[unit,subject,...subject.split(/\s+/).filter(s=>s.length>=5)].find(v=>v&&findPapers(data,selected,v).length);
+        if(match)input.value=match;
+      }
+      input.oninput=select.onchange=()=>{size=5;show(data);};
+      more.onclick=()=>{size+=10;show(data);};
+      show(data);
+    }catch{paperData=null;count.textContent="Directory unavailable. Use the university search below.";}
+  }
+  const details=root.closest("details");
+  details.addEventListener("toggle",()=>{if(details.open&&!more.onclick)load();});
+}

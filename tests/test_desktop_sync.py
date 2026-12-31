@@ -33,6 +33,29 @@ class SyncTests(unittest.TestCase):
         memory.save_roadmap(sid, self.plan)
         return sid
 
+    def test_personal_roadmap_without_catalog_survives_desktop_and_mobile_edits(self):
+        import campus
+        item = dict(self.web, subject="BSc Statistics", project="Understanding variance",
+                    desktop=dict(title="Exam", resources="University: Delhi", weeks=[
+                        dict(week=1, topics=["Mean", "प्रसरण"], theme="Spread", hands_on_task="Solve it")
+                    ]), done={"1:1": {"stage": 0, "due": None}})
+        sid = campus.save_custom(item)
+        with sync.transaction() as db:
+            doc = sync.local_plans(db)[sid]
+        self.assertEqual(doc["subject"], item["subject"])
+        self.assertFalse(doc["done"]["1:1"]["completedAt"])
+        self.deliver(doc, pair=True)
+        remote = deepcopy(doc)
+        remote["notes"]["1:2"] = "मेरा प्रश्न"
+        self.deliver(remote, version=2)
+        self.assertEqual(memory.study_cards(sid)[1, "प्रसरण"]["note"], "मेरा प्रश्न")
+        memory.set_complete(sid, "प्रसरण", 1, True)
+        change = sync.packet("owner")["patches"][0]
+        self.assertEqual(change["edits"][0][0], ["done", "1:2"])
+        with self.assertRaises(ValueError):
+            campus.save_custom(dict(item, done={"2:1": {}}))
+        self.assertEqual(len(memory.list_students()), 1)
+
     def deliver(self, doc, version=1, **kwargs):
         return sync.receive("owner", [dict(plan=doc, version=str(version))], **kwargs)
 

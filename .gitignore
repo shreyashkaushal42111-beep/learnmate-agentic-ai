@@ -17,3 +17,6 @@ learnmate.db
 .streamlit/secrets.toml
 _site/
 static/weights/
+.wrangler/
+.dev.vars
+node_modules/

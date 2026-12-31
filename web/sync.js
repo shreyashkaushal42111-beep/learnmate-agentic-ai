@@ -34,8 +34,10 @@ export function readPlan(catalog, source) {
   if (typeof id!=="string" || !/^[a-f0-9-]{36}$/.test(id)
       || typeof name!=="string" || name.length>50 || typeof subject!=="string"
       || typeof level!=="string" || typeof project!=="string"
-      || !Object.hasOwn(catalog.subjects,subject)
-      || !Object.hasOwn(catalog.subjects[subject].paths,level)
+      || !subject.trim() || subject.length>80
+      || !["beginner","intermediate","advanced"].includes(level)
+      || (!Object.hasOwn(source,"desktop") && (!Object.hasOwn(catalog.subjects,subject)
+          || !Object.hasOwn(catalog.subjects[subject].paths,level)))
       || (Object.hasOwn(source,"desktop") ? !validDesktop(source.desktop) || project.length>512
         : !Object.hasOwn(catalog.subjects[subject].paths[level],project))
       || !Number.isInteger(minutes) || !Object.hasOwn(catalog.times,minutes)

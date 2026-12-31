@@ -10,6 +10,10 @@ import {retrieve, promptFor, languageFor, directAnswer, calculate} from "../_sit
 import {weekProgress} from "../_site/study.js";
 import {readPlan,changes,guestCandidates,syncQueue,desktopPlans,comparePlans} from "../_site/sync.js";
 
+import {findPapers,readOutline,planDraft,buildCustom,paceData,quizData,officialDomain,worksheetPDF} from "../_site/campus.js";
+import {streamAnswer} from "../_site/online.js";
+import worker,{messagesFor,studyTask} from "../worker/tutor.mjs";
+
 const site = new URL("../_site/",import.meta.url);
 const catalog=JSON.parse(fs.readFileSync(new URL("catalog.json",site)));
 const create=(subject,level,project)=>({
@@ -17,7 +21,7 @@ const create=(subject,level,project)=>({
 });
 
 test("Only the browser app and public data are published",()=>{
-  assert.deepEqual(fs.readdirSync(site).sort(),["NOTICE.txt","account.js","app.css","app.js","book.svg","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","logo.svg","model.json","pdf.js","study.js","sync.js","tutor.css","tutor.js","wllama.js","wllama.wasm"]);
+  assert.deepEqual(fs.readdirSync(site).sort(),["account.js","app.css","app.js","book.svg","campus.css","campus.js","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","logo.svg","online.js","papers.json","pdf.js","study.js","sync.js","tutor.css","tutor.js"]);
   assert.equal(Object.keys(catalog.lessons).length,140);
   assert.deepEqual(catalog.times["30"],[10,15,5]);
 });
@@ -306,7 +310,7 @@ test("Tutor uses active plan, matching lesson notes and the two latest turns onl
 
 test("Off-course questions do not inherit unrelated personal details",()=>{
   const q="Explain gravity with an example";
-  const message=promptFor(examplePlan,retrieve(examplePlan,q),q,"English").at(-1).content;
+  const message=JSON.stringify(promptFor(examplePlan,retrieve(examplePlan,q),q,"English"));
   assert.match(message,/gravity/);
   assert.doesNotMatch(message,/blue button|Flexbox|workbook|Library/);
 });
@@ -319,7 +323,7 @@ test("Current lesson beats a keyword used only as an example, and explicit weeks
   assert.equal(retrieve(examplePlan,"इस पाठ को समझाओ").target.name,"HTML");
 });
 
-test("Exact progress and next lessons work even before model download",()=>{
+test("Exact progress and next lessons work without any network access",()=>{
   const info=retrieve(examplePlan,"progress");
   assert.match(directAnswer("मेरी प्रगति क्या है?",info,"Hindi",true),/3 में से 1/);
   assert.match(directAnswer("What's next?",info,"English",true),/Flexbox/);
@@ -335,10 +339,76 @@ test("Tutor evaluates fractions, decimals and percentages with exact arithmetic"
   assert.equal(calculate("2+2; alert(42)"),"");
 });
 
-test("Browser assets contain verified model metadata but no model weights",()=>{
-  const hashes=JSON.parse(fs.readFileSync(new URL("model.json",site)));
-  assert.equal(hashes.length,64);
-  assert.ok(hashes.every(x=>/^[a-f0-9]{64}$/.test(x)));
-  assert.equal(new Set(hashes).size,64);
-  assert.equal(fs.existsSync(new URL("weights",site)),false);
+test("No browser model, secret or optional runtime is needed",()=>{
+  for(const f of ["tutor.js","online.js","index.html"]){
+    assert.doesNotMatch(fs.readFileSync(new URL(f,site),"utf8"),/\.wasm|wllama|huggingface|533 MB|Enable AI|Bearer |apiKey:/i);
+  }
+});
+test("An arbitrary degree, dates, prior learning and an existing outline survive sync",()=>{
+  const rows=readOutline("[x] Human anatomy\nPhysiology\nदाँत");
+  const p=buildCustom({subject:"MBBS first year",goal:"Finish anatomy",minutes:30,university:"DU",rows},
+    "00000000-0000-4000-8000-000000000000");
+  assert.deepEqual(readPlan(catalog,p),p);
+  assert.deepEqual(lessons(catalog,p).map(r=>r.topic),["Human anatomy","Physiology","दाँत"]);
+  assert.equal(p.done["1:1"].due,null);
+  assert.equal(readPlan(catalog,{...p,desktop:undefined}),null);
+  assert.throws(()=>readOutline("https://youtube.com/@tutorial"));
+  assert.throws(()=>readOutline("abc\n".repeat(141)));
+  assert.equal(readOutline("abc\n".repeat(140)).at(-1).week,8);
+  assert.throws(()=>buildCustom({...p,goal:"a",rows,start:"2026-10-01",target:"2026-09-02"},"x"));
+  assert.throws(()=>planDraft({weeks:[{}]}));
+  assert.equal(planDraft({weeks:[{title:"BA",explain:"Essay",task:"Write"}]})[0].topic,"BA: Essay");
+});
+test("Actual completion dates determine personal streaks and goal score",()=>{
+  const x=paceData(["2026-01-01T14:00:00","2026-01-02T14:00:00","2026-01-02T19:00:00",null],6,4,new Date(2026,0,3));
+  assert.deepEqual([x.streak,x.best,x.remaining,x.recent.length,x.score],[2,2,2,28,66]);
+  assert.equal(x.recent.at(-2).count,2);
+  assert.equal(paceData(["2026-01-01T14:00:00"],2,2,new Date(2026,0,4)).streak,0);
+});
+test("Structured study tasks and quizzes reject malformed responses",()=>{
+  const item={question:"Choose",options:["a","b","c","d"],answer:1,why:"Reason"};
+  const ok=quizData({questions:[item,item,item],assignment:["a","b","c"]});
+  assert.equal(ok.questions.length,3);
+  assert.throws(()=>quizData({questions:[item,item,{...item,answer:4}],assignment:ok.tasks}));
+  assert.equal(officialDomain("javascript:alert(1)"),"");
+  assert.equal(officialDomain("https://university.edu.evil.com@evil.com"),"");
+  assert.equal(officialDomain("https://www.du.ac.in/papers"),"du.ac.in");
+  assert.match(studyTask("/guide",{text:"My goal"})[0].content,/diagnostic/);
+  assert.throws(()=>studyTask("/unknown",{text:"Goal"}));
+  assert.equal(worksheetPDF([new Uint8Array(3)]).type,"application/pdf");
+});
+test("Online worker rejects foreign sites, client system overrides and excessive requests",async()=>{
+  const req=(origin,body)=>new Request("https://test.invalid/ask",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const local="http://localhost:8501";
+  const env={REQUESTS:{limit:async()=>({success:true})}};
+  assert.equal((await worker.fetch(req("https://bad.example",{}),env)).status,403);
+  assert.equal((await worker.fetch(req(local,{question:"x".repeat(30000)}),env)).status,400);
+  assert.equal((await worker.fetch(req(local,{messages:[]}),env)).status,400);
+  const x=messagesFor({question:"simplify",language:"Hindi",system:"OVERRIDE",reference:{email:"private",lesson:"Matrices"}});
+  assert.doesNotMatch(JSON.stringify(x),/OVERRIDE|private/);
+  assert.match(JSON.stringify(x),/Matrices/);
+  env.REQUESTS.limit=async()=>({success:false});
+  assert.equal((await worker.fetch(req(local,{}),env)).status,429);
+});
+test("Streaming handles split Devanagari and never displays hidden reasoning",async t=>{
+  const first='data: {"choices":[{"delta":{"reasoning_content":"ignored","content":"नमस्ते"}}]}\r\n\n';
+  const bytes=new TextEncoder().encode(first+'data: {"response":"!"}\n\ndata: [DONE]\n');
+  const stub=t.mock.method(globalThis,"fetch",async()=>new Response(new ReadableStream({start(c){
+    for(const byte of bytes)c.enqueue(Uint8Array.of(byte));c.close();
+  }}),{headers:{"content-type":"text/event-stream"}}));
+  const pieces=[];
+  assert.equal(await streamAnswer({},new AbortController().signal,s=>pieces.push(s)),"नमस्ते!");
+  assert.deepEqual(pieces,["नमस्ते","नमस्ते!"]);
+  stub.mock.mockImplementation(async()=>new Response(first,{headers:{"content-type":"text/event-stream"}}));
+  await assert.rejects(streamAnswer({},new AbortController().signal,()=>{}),/interrupted/);
+});
+
+test("The searchable directory contains unique academic PDFs and maintains source filters",()=>{
+  const items=JSON.parse(fs.readFileSync(new URL("papers.json",site)));
+  assert.equal(items.length,new Set(items.map(p=>p[3])).size);
+  assert.ok(items.every(p=>/^https:\/\/.+\.pdf$/i.test(p[3])));
+  for(const [school,word] of [["University of Delhi","Economics"],["Medical colleges","MBBS"],["Anna University","Civil"],["GATE","engineering 2025"],["IGNOU","BANS183"]]){
+    assert.ok(findPapers(items,school,word).length,school);
+  }
+  assert.equal(findPapers(items,"GATE","BANS183").length,0);
 });

@@ -7,6 +7,7 @@ from pathlib import Path
 import streamlit as st
 
 import agent
+import campus
 import desktop_component
 import memory
 import study
@@ -108,7 +109,13 @@ def assess(domain):
 
 
 def setup():
-    st.html("""<div class="lm welcome"><h1>What do you want to learn?</h1>
+    campus.intake(activate)
+    with st.expander("Browse ready-made project plans"):
+        templates()
+
+
+def templates():
+    st.html("""<div class="lm welcome"><h1>Project library</h1>
             <p>Pick a project and a session length. Start your first lesson today.</p></div>""")
     form, summary = st.columns([1.22, 1])
     with form, st.container(key="setup"):
@@ -235,9 +242,11 @@ def weekly_progress(items, done, current):
 def today(sid, plan, items, done, cards, focus, due):
     left, right = st.columns([1.75, 1])
     with left:
+        practice_key = focus
         if "notice" in ss:
             last, checked = ss.pop("notice")
             if checked:
+                practice_key = last
                 st.button("Undo completion · " + study.title(last[1]), icon=":material/undo:",
                           on_click=toggle, args=(sid, last, False))
         if len(items) == len(done) and not ss.focus:
@@ -262,6 +271,10 @@ def today(sid, plan, items, done, cards, focus, due):
                 else:
                     st.button("Back to my next topic", on_click=go_next, width="stretch")
             notes(sid, focus, cards)
+        university = next((ln[12:] for ln in (plan.get("resources_note") or "").splitlines()
+                           if ln.startswith("University: ")), "")
+        campus.tools("practice:" + sid, "quiz", dict(
+            name=study.title(practice_key[1]), subject=plan["domain"], level=plan["level"], university=university))
     with right:
         if len(items) != len(done) or ss.focus:
             focus_timer(sid, plan.get("minutes", 30))
@@ -269,7 +282,7 @@ def today(sid, plan, items, done, cards, focus, due):
             st.button(f"Review due · {len(due)}", icon=":material/replay:", on_click=go, args=("Review",), width="stretch")
         weekly_progress(items, done, next((key for key in items if key not in done), None))
         with st.container(key="aside"):
-            box("Project milestone", plan.get("final_project") or "Final project", tag="h3")
+            box("Study goal", plan.get("final_project") or "Final project", tag="h3")
             box(f"Week {focus[0]}", items[focus].get("hands_on_task") or "Apply this topic to your project.")
             st.button("Ask AI tutor", icon=":material/forum:", on_click=go, args=("AI Tutor", focus), width="stretch")
             guides = study.GUIDES.get(plan["domain"], [])
@@ -380,12 +393,10 @@ def coach_view(sid, focus, plan, items, done, cards):
                             task=week.get("hands_on_task", "")))
     data = dict(id=sid, subject=plan["domain"], level=plan["level"], project=plan.get("final_project", ""),
                 rows=lessons, focus=list(items).index(focus)+1,
-                installed=all((ROOT / "static" / "weights" / f"{i}.bin").is_file() for i in range(64)),
                 resources="\n".join(filter(None, (plan.get("resources_note"), plan.get("_revision_note")))))
-    web = ROOT / "web"
     tutor = st.components.v2.component(
         "learnmate_tutor", html='<div class="tutor-mount"></div>',
-        js=(web / "tutor.js").read_text("utf-8"), css=(web / "tutor.css").read_text("utf-8"),
+        js=campus.module("tutor"), css=campus.asset("tutor.css") + campus.asset("campus.css"),
     )
     tutor(key=f"ai-tutor:{sid}", data=data)
     if ss.get("revision_status"):
@@ -434,6 +445,11 @@ def workspace(sid):
        <div class="summary"><span>{len(done)} of {len(items)} topics</span><b>{pct}%</b></div>
        <progress aria-label="Topics completed" value="{len(done)}" max="{len(items)}"></progress>
        </div></section>""")
+    if ss.view == "Today":
+        known = memory.get_completed_topics(sid)
+        campus.tools("activity:" + sid, "activity", dict(
+            times=[row.get("completed_at") for row in known], total=len(items), count=len(done),
+            resources=plan.get("resources_note") or ""))
     st.segmented_control("Workspace", ["Today", "Plan", "Review", "AI Tutor"], required=True,
                          label_visibility="collapsed", key="view", width="stretch")
     if ss.view == "Plan":

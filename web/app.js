@@ -1,3 +1,4 @@
+import {mountPlanner,mountPractice,metricMarkup,saveSheet} from "./campus.js";
 import {createTutor} from "./tutor.js";
 import {mountTimer} from "./focus.js";
 import {weekProgress,lessons,title,complete,review,revise,dateKey} from "./study.js";
@@ -13,7 +14,7 @@ const options=(values,value)=>values.map(x=>'<option value="'+safe(x)+'" '+(x===
 const button=(event,label,cls="",attrs="")=>'<button type="button" data-act="'+event+'" class="'+cls+'" '+attrs+'>'+safe(label)+'</button>';
 const labels={practice:"More hands-on projects",simpler:"Simpler steps",challenge:"A harder challenge"};
 const pages=["Today","Plan","Review","AI Tutor"];
-let stopTimer, catalog, plan, rows, view="Today", focus, revealed=false, undo, feedback="", tutor, tutorRoot;
+let disposePlanner,stopTimer, catalog, plan, rows, view="Today", focus, revealed=false, undo, feedback="", tutor, tutorRoot;
 let store={plans:[],active:null},account;
 const draft={subject:"",level:"beginner",minutes:30,project:"",name:"",answers:[]};
 
@@ -29,6 +30,7 @@ function save(delay=false) {
   catch { storageWarning(); }
 }
 function open(id) {
+  disposePlanner?.();disposePlanner=null;
   plan=store.plans.find(p=>p.id===id);
   rows=plan?lessons(catalog,plan):[];
   tutor?.dispose();tutor=null;tutorRoot=null;
@@ -40,7 +42,18 @@ function open(id) {
   draw();
 }
 
-function setup() {
+function setup(){
+  disposePlanner?.();
+  app.innerHTML='<div id="intake"></div><details class="card templates"><summary>Browse ready-made project plans</summary><div id="templates"></div></details>';
+  disposePlanner=mountPlanner($("#intake"),item=>{
+    if(!readPlan(catalog,item))throw Error("Please check the roadmap and try again.");
+    store.plans.unshift(item);
+    open(item.id);save();window.scrollTo(0,0);
+  });
+  templates();
+}
+
+function templates() {
   const d=draft, subject=catalog.subjects[d.subject];
   const assess=d.level==="assess";
   const level=assess?subject.scores[d.answers.join("")]:d.level;
@@ -48,7 +61,7 @@ function setup() {
   if(paths&&!Object.hasOwn(paths,d.project)) d.project=Object.keys(paths)[0];
   const weeks=paths?.[d.project], first=weeks&&title(weeks[0].topics[0]);
   const step=d.answers.length;
-  app.innerHTML=`<div class="intro"><h1>What do you want to learn?</h1>
+  $("#templates").innerHTML=`<div class="intro"><h2>Project library</h2>
     <p>Pick a project and a session length. Start your first lesson today.</p></div>
     <div class="grid setup"><form class="card stack" id="start">
       <label>Subject<select id="subject">${options(Object.keys(catalog.subjects),d.subject)}</select></label>
@@ -68,10 +81,10 @@ function setup() {
       <hr><small>8-week project</small><h3>${safe(d.project)}</h3>`:
       '<small>Find your starting point</small><h2>'+safe(d.subject)+'</h2><p>Answer three questions. Your answers help select the first lesson and project options.</p>'}
     </aside></div>`;
-  $("#subject").onchange=e=>{d.subject=e.target.value;d.answers=[];setup();$("#subject").focus()};
-  $("#level").onchange=e=>{d.level=e.target.value;d.answers=[];setup();$("#level").focus()};
+  $("#subject").onchange=e=>{d.subject=e.target.value;d.answers=[];templates();$("#subject").focus()};
+  $("#level").onchange=e=>{d.level=e.target.value;d.answers=[];templates();$("#level").focus()};
   if(!level) return;
-  $("#project").onchange=e=>{d.project=e.target.value;setup();$("#project").focus()};
+  $("#project").onchange=e=>{d.project=e.target.value;templates();$("#project").focus()};
   $("#name").oninput=e=>{d.name=e.target.value};
   $("#start").onsubmit=e=>{
     e.preventDefault();
@@ -136,13 +149,13 @@ function today() {
       ${card?button("next","Back to my next topic"):button("finish","✓ Finish topic","primary")}</section>
       <details class="card"><summary>My notes</summary><textarea id="note" maxlength="4000" aria-label="Lesson notes" placeholder="Write an example or a question…">${safe(plan.notes[row.id])}</textarea>
       <p class="muted">${account?.signedIn()?"Notes sync with your account.":"Notes save automatically in this browser."}</p></details>`}
-    </div><aside class="stack side">
+    <div id="practice-block"></div></div><aside class="stack side">
       ${reviews?button("reviews",reviews===1?"Review 1 topic due today":"Review "+reviews+" topics due today","review-link"):""}
       ${weekly()}
-      <section class="card stack project"><div><small>Project milestone</small><h3>${safe(plan.project)}</h3></div>
+      <section class="card stack project"><div><small>Study goal</small><h3>${safe(plan.project)}</h3></div>
       <div><small>Week ${row.week}</small>${safe(plan.tasks[row.week]||row.task)}</div>
       ${button("coach","Ask AI tutor")}
-      <div class="recall"><small>Further reading</small>${catalog.subjects[plan.subject].guides.map(([name,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">'+safe(name)+' ↗</a>').join(" &nbsp; · &nbsp; ")}</div>
+      <div class="recall">${(Object.hasOwn(catalog.subjects,plan.subject)?catalog.subjects[plan.subject].guides:[]).map(([name,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">'+safe(name)+' ↗</a>').join(" &nbsp; · &nbsp; ")}</div>
     </section></aside></div>`;
 }
 
@@ -150,6 +163,7 @@ function planView(){
   return `<section class="stack"><div class="between"><div><small>Project</small><h2>${safe(plan.project)}</h2></div>
     ${button("pdf","Download plan as PDF","primary")}</div>
     ${plan.desktop?'<p class="muted">'+safe(plan.desktop.title)+' · '+plan.desktop.weeks.length+' weeks</p>':""}
+    ${planNotes()}
     <div class="between"><input type="search" id="search" placeholder="Search topics and activities" aria-label="Find a topic">
     <label class="time">Session length<select id="minutes">${Object.keys(catalog.times).map(n=>'<option value="'+n+'" '+(Number(n)===plan.minutes?'selected':'')+'>'+n+' min</option>').join("")}</select></label></div>
     ${[...new Set(rows.map(r=>r.week))].map(week=>{
@@ -203,6 +217,7 @@ function draw(){
   stopTimer?.();stopTimer=null;
   if (!plan) {setup();return;}
   app.innerHTML=`${dashboard()}
+    ${view==="Today"?'<div id="metrics">'+metricMarkup(Object.values(plan.done).map(c=>c.completedAt),rows.length,Object.keys(plan.done).length,plan.desktop?.resources)+'</div>':""}
     <nav aria-label="Workspace" class="choices">${pages.map(p=>button("tab",p,"",'aria-pressed="'+(p===view)+'"')).join("")}</nav>
     ${feedback?'<p role="status" class="tint">'+safe(feedback)+'</p>':""}
     ${({Today:today,Plan:planView,Review:reviewView,"AI Tutor":coachView})[view]()}`;
@@ -229,6 +244,11 @@ function draw(){
     }
     $("#no-notes").hidden=matches>0;
   };
+  if($("#practice-block")){
+    const item=undo||active();
+    mountPractice($("#practice-block"),{subject:plan.subject,level:plan.level,name:item.name,
+      university:plan.desktop?.resources?.match(/^University: (.+)$/m)?.[1]||""});
+  }
   if($("#ai-tutor")){
     const data=tutorData();
     if(!tutor){
@@ -273,7 +293,7 @@ $("#plans").onclick=()=>{
 dialog.addEventListener("close",()=>{if(!dialog.open)dialog.replaceChildren()});
 
 app.addEventListener("change",e=>{
-  if(!e.target.matches('input[type="checkbox"]')) return;
+  if(!e.target.matches('.week input[type="checkbox"][data-i]')) return;
   const row=rows[e.target.dataset.i];
   complete(plan,row.id,e.target.checked);
   focus=null;
@@ -295,7 +315,7 @@ document.addEventListener("click",e=>{
     if(action==="assess")draft.answers.push(i);
     if(action==="back")draft.answers.pop();
     if(action==="reset")draft.answers=[];
-    setup();
+    templates();
     if(action==="time")document.querySelectorAll("[data-act=time]")[Object.keys(catalog.times).indexOf(String(i))]?.focus();
     return;
   }
@@ -311,6 +331,10 @@ document.addEventListener("click",e=>{
   }
 
   if(action==="pdf"){
+    if(plan.desktop && /[^\x00-\x7f]/.test([plan.subject,plan.project,...rows.flatMap(r=>[r.topic,plan.tasks[r.week]||r.task])].join(""))){
+      saveSheet("Study plan",[[plan.subject,plan.project],...plan.desktop.weeks.map(w=>["Week "+w.week,rows.filter(r=>r.week===w.week).map(r=>(plan.done[r.id]?"[x] ":"[ ] ")+r.topic).join("\n")+"\n"+(plan.tasks[w.week]||w.hands_on_task)])],"LearnMate-study-plan.pdf");
+      return;
+    }
     const url=URL.createObjectURL(new Blob([planPDF(plan,rows)],{type:"application/pdf"}));
     const link=document.createElement("a");
     link.href=url; link.download="LearnMate-study-plan.pdf";link.click();
@@ -352,6 +376,7 @@ function guest(){
 }
 
 function resetWorkspace(signedIn){
+  disposePlanner?.();disposePlanner=null;
   dialog.close();
   dialog.replaceChildren();
   Object.assign(draft,{subject:Object.keys(catalog.subjects)[0],level:"beginner",minutes:30,project:"",name:"",answers:[]});

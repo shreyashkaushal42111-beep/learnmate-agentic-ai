@@ -143,7 +143,7 @@ def lesson(topic, week):
     if match:
         return match
     return {
-        "intro": "Focus on " + topic + ". Start with one example you can explain.",
+        "intro": topic.partition(":")[2].strip() or "Explain " + topic + " in your own words. Ask the tutor for a worked example.",
         "practice": week.get("hands_on_task") or "Create one small example and check the outcome.",
         "question": f"How would you explain {title(topic)} to a classmate?",
         "answer": "Check your explanation for three things. Name the problem, show one example "
