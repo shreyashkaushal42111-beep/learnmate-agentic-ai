@@ -635,14 +635,24 @@ test("Supplementary links are public and traceable",()=>{
   assert.ok(supplement.ids.length>=35);
   const urls=new Set();
   for(const id of supplement.ids){
-    assert.ok(schools.some(r=>r[0]===id));
+    const school=schools.find(r=>r[0]===id);
+    assert.ok(school);
     for(const group of collection(id)){
       assert.ok(["University","College","Independent"].includes(group.scope));
-      assert.ok(group.provider&&collectionLink("Source",group.source),group.source);
+      assert.ok(group.provider&&collectionLink("Source",group.source,school[3]),group.source);
       for(const [label,url] of group.items){
-        assert.ok(label&&collectionLink(label,url),url);
+        assert.ok(label&&collectionLink(label,url,school[3]),url);
         assert.ok(!urls.has(url),url);urls.add(url);
-        if(group.scope==="Independent")assert.match(url,/^https:\/\/www\.mystudentlibrary\.in\/free[/?]/);
+        if(group.scope==="Independent"){
+          if(group.provider==="NIT Arunachal · student archive"){
+            assert.equal(id,"U-0615");assert.match(url,/^https:\/\/pyq\.nitap\.ac\.in\/papers\/[a-z0-9]+$/);
+          }else if(group.provider==="Shishya · exam collection"){
+            assert.ok(url.startsWith(group.source+"/"));
+            assert.match(group.source,/^https:\/\/shishya\.in\/universities\/[\w-]+\/question-papers$/);
+          }else if(group.provider==="GKPad · paper listing"){
+            assert.match(url,/^https:\/\/www\.gkpad\.com\/download\.php\?u=\$[\w-]+\.pdf$/);
+          }else assert.match(url,/^https:\/\/www\.mystudentlibrary\.in\/free[/?]/);
+        }
       }
     }
   }
@@ -658,11 +668,27 @@ test("College and independent paper indexes respect course, term and university"
   assert.ok(goa.every(x=>!x.title.startsWith("BA ")));
   const papers=collectionMatches(collection("U-0215"),"pyq","BCA",2);
   assert.ok(papers.length>20);
-  assert.ok(papers.every(x=>!x.semester||x.title.includes("Sem 2")));
+  assert.ok(papers.every(x=>!x.semester||/\bSem(?:ester)? 2\b/.test(x.title)));
   assert.ok(papers.every(x=>x.group.scope==="Independent"));
   assert.ok(!collectionMatches(collection("U-0318"),"pyq","BCA",2).length);
   assert.ok(collectionMatches(collection("U-0623"),"pyq","BAHI",1).some(x=>x.title.includes("BAHI")));
   assert.ok(!collectionMatches(collection("U-0052"),"syllabus","BA History",1).some(x=>/Bhattadev/i.test(x.title)));
+});
+
+test("New academic sources match the selected institution, subject and semester",()=>{
+  const nit=collectionMatches(collection("U-0615"),"pyq","BTech CSE",2);
+  assert.ok(nit.length>0);
+  assert.ok(nit.every(x=>x.semester&&x.title.includes("Sem 2 ·")&&x.title.includes("Computer Science")));
+  assert.ok(termIndex.materials["U-0615"].includes("BTech CSE"));
+  assert.equal(semesterMatch(termIndex,"U-0615","BTech CSE",2),null);
+  const a=semesterMatch(termIndex,"U-0191","BTech EE",1);
+  const b=semesterMatch(termIndex,"U-0191","BTech EE",2);
+  assert.ok(a.rows.some(s=>s.code==="ERE-122"));
+  assert.ok(b.rows.some(s=>s.code==="ERE-223"));
+  assert.notEqual(a.source,b.source);
+  assert.equal(semesterMatch(termIndex,"U-0191","BTech EE",3),null);
+  assert.ok(semesterMatch(termIndex,"U-0981","BA Psychology Hons",2).rows.some(s=>s.code==="AAH10-201"));
+  assert.ok(collectionMatches(collection("U-0335"),"pyq","BA",1).some(x=>x.group.provider.includes("GKPad")));
 });
 
 test("Reference courses are optional, semester-specific and region-aware",()=>{
@@ -671,6 +697,12 @@ test("Reference courses are optional, semester-specific and region-aware",()=>{
   assert.ok(find("B.Sc. Physics",5,"Uttar Pradesh")[0].terms[4][0].includes("Classical"));
   assert.ok(find("BSc Mathematics",1,"Tamil Nadu")[0].terms[0].includes("Differential calculus"));
   assert.equal(find("MSc Physics",1,"Uttar Pradesh").length,0);
+  assert.ok(find("B.Tech. CSE",3)[0].terms[2].includes("Data structures and algorithms"));
+  assert.equal(find("BTech ECE",9).length,0);
+  assert.equal(find("BTech CSE Cyber Security",3).length,0);
+  assert.ok(modelCurricula(supplement,"MBBS",1).subjects.some(([,url])=>collectionLink("MBBS",url)));
+  assert.equal(collectionLink("wrong campus","https://other.example.org/a","campus.example.org"),"");
+  assert.equal(collectionLink("bad","https://www.gkpad.com/download.php?u=https://example.org"),"");
   assert.equal(find("BA English",1,"Gujarat").length,0);
   assert.ok(find("Bachelor of Commerce",1)[0].terms[0].includes("Financial accounting"));
   for(const model of supplement.models){

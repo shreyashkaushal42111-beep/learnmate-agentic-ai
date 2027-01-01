@@ -340,7 +340,8 @@ export function mountSemester(root,onPreview,getSettings,local,readDraft){
       for(const row of matches.slice(0,12)){
         const b=document.createElement("button");
         b.type="button";
-        b.textContent=field===uni?`${row[1]} · ${row[2]}`:row.title;
+        b.textContent=field===uni?`${row[1]} · ${row[2]}`:
+          row.materialsOnly?row.title+" · Find materials":row.title+" · Sem "+Object.keys(row.terms).join(", ");
         b.onmousedown=e=>e.preventDefault();
         b.onclick=()=>{
           field.value=field===uni?row[1]:row.title;close();setValue(row);
@@ -388,7 +389,8 @@ export function mountSemester(root,onPreview,getSettings,local,readDraft){
     fieldsChanged();
   }
   options(uni,()=>schools,termAliases,schoolChanged);
-  options(degree,()=>courseList,degreeAliases,fieldsChanged);
+  options(degree,()=>[...courseList,...(index.materials?.[school?.[0]]||[])
+    .map(title=>({title,aliases:[],materialsOnly:true}))],degreeAliases,fieldsChanged);
   term.onchange=fieldsChanged;
   function showPreview(draft){
     status.innerHTML=`<p>${draft.ai?"AI practice and revision are ready.":"Your subject-based schedule is ready without AI."}</p>`+

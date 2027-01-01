@@ -18,15 +18,20 @@ Use **University plan** to search for a course, branch or paper code within an i
 
 | Resource | Indexed coverage |
 | --- | --- |
-| Syllabus links | 22,777 links at 323 institutions |
-| Past exam paper links | 31,466 links at 41 institutions |
-| Institutions with document links | 348 |
-| Institutions with a university portal or university document | 590 |
-| Institutions with at least one source, including guides | 894 |
+| Syllabus links | 29,139 links at 519 institutions |
+| Past exam paper links | 33,860 links at 48 institutions |
+| Institutions with document links | 545 |
+| Additional programme outlines and course pages | 717 links at 67 institutions |
+| Independent paper listings | 5,584 links at 59 institutions |
+| Course collections | 2,435 links at 32 institutions |
+| Institutions with a university portal or university document | 845 |
+| Institutions with at least one source, including guides | 1,105 of 1,400 |
 
-**Exam preparation.** Use the subject name or paper code, then narrow the results by year. Links include [Uttarakhand Open University](https://www.uou.ac.in/old-question-papers), [CES College](https://cescollege.ac.in/question-papers/), [KVA DAV College](https://www.kvadav.ac.in/infrastructure/library/old-question-papers/) and [My Student Library](https://www.mystudentlibrary.in/free). Each supplementary record identifies its university, college or independent provider. A collection can include several papers. Verify the code, date and scheme on the paper.
+Course suggestions draw on document titles at 435 institutions. **Find materials** searches the catalogue. A course with semester numbers has an indexed subject list for those terms. Only 39 institutions have both a syllabus or outline and an exam link or collection indexed. These may cover different programmes, terms or batches.
 
-**Planning without an upload.** When an exact semester list is unavailable, the planner can suggest reference topics from 12 curricula covering 68 semester outlines. These include [UGC commerce](https://www.ugc.gov.in/pdfnews/1805048_Final-B.-Com.pdf), [the AICTE draft BCA curriculum](https://suniv.ac.in/docs/BCA%20NEP%20Syllabus%202024.pdf) and [PCI pharmacy](https://pci.gov.in/en/syllabus-bachelor-of-pharmacy-b-pharm-2026-as-per-nep-2020/). State-specific references appear only in the relevant state. Select **Use these topics**, compare them with your course and add electives. **Draft a general plan with AI** provides a separate option for other courses without claiming a university match.
+**Exam preparation.** Use the subject name or paper code, then narrow the results by year. Links include [Uttarakhand Open University](https://www.uou.ac.in/old-question-papers), [CES College](https://cescollege.ac.in/question-papers/), [KVA DAV College](https://www.kvadav.ac.in/infrastructure/library/old-question-papers/) and [My Student Library](https://www.mystudentlibrary.in/free). The [NIT Arunachal student archive](https://pyq.nitap.ac.in/papers) lists branch and semester details. [Shishya](https://shishya.in/university-question-papers) groups papers by course. [GKPad](https://www.gkpad.com/university-papers/) links lead to independent listings and may require an extra step to open the paper. Each supplementary record identifies its university, college or independent provider. A collection can include several papers. Verify the code, date and scheme on the paper.
+
+**Planning without an upload.** When an exact semester list is unavailable, the planner can suggest reference topics from 18 curricula covering 106 semester outlines. These include [UGC commerce](https://www.ugc.gov.in/pdfnews/1805048_Final-B.-Com.pdf), [the AICTE draft BCA curriculum](https://suniv.ac.in/docs/BCA%20NEP%20Syllabus%202024.pdf) and [PCI pharmacy](https://pci.gov.in/en/syllabus-bachelor-of-pharmacy-b-pharm-2026-as-per-nep-2020/). State-specific references appear only in the relevant state. Select **Use these topics**, compare them with your course and add electives. **Draft a general plan with AI** provides a separate option for other courses without claiming a university match.
 
 These are metadata counts, including different editions. They do not guarantee every link works, every exam is authentic or every semester is available. Some institutions only have a scoped search. Guides from [University Paper India](https://universitypaperindia.com/university-exam-question-papers/), [GKPad](https://www.gkpad.com/university-papers/) and [Shishya](https://shishya.in/university-question-papers) are labelled separately and never used as automated document sources.
 
@@ -34,7 +39,7 @@ The reader sends only the institution ID and catalogue position to the Cloudflar
 
 The directory includes 1,400 university entries in 34 states and union territories. It uses names, institutional domains and IDs from an [AISHE directory snapshot](https://github.com/arpitagarwala/indian-institutions-data/blob/main/data/json/universities.json). Confirm the current institution at the [AISHE directory](https://dashboard.aishe.gov.in/hedirectory). Directory coverage and document coverage differ.
 
-- **Indexed subjects** cover 126 programmes and 693 programme–semester combinations at [University of Delhi](https://academicaffairs.du.ac.in/syllabi/), [IGNOU](https://www.ignou.ac.in/schools/ODL/programmes/0), [Anna University](https://cac.annauniv.edu/aidetails/revision_ai_ug_cands_2025ft.html), [VTU](https://vtu.ac.in/pdf/2022_3to8/38csesch.pdf) and AKTU. Some lists include only core papers or certain years. Check the regulation and source. AKTU references include [Student Toolkit](https://studenttoolkit.in/aktu/syllabus/btech/cse/2nd-year), a college curriculum and a third-party paper archive.
+- **Indexed subjects** cover 185 programmes and 1,002 programme–semester combinations across 33 institutions, including [IIT Palakkad](https://cse.iitpkd.ac.in/btech-curriculum-2022/), [IIT Goa](https://iitgoa.ac.in/AcademicCurriculum/curriculum.php?br=CSE&year=2018), [University of Delhi](https://academicaffairs.du.ac.in/syllabi/), [IGNOU](https://www.ignou.ac.in/schools/ODL/programmes/0), [Anna University](https://cac.annauniv.edu/aidetails/revision_ai_ug_cands_2025ft.html), [VTU](https://vtu.ac.in/pdf/2022_3to8/38csesch.pdf) and AKTU. Some lists include only core papers or certain years. Check the regulation and source. AKTU references include [Student Toolkit](https://studenttoolkit.in/aktu/syllabus/btech/cse/2nd-year), a college curriculum and a third-party paper archive.
 - **Past papers** match the university and course code or a semester collection. The app identifies broader departmental archives separately. For other courses, it shows related document titles, institutional portals and clearly labelled searches when available. The directory contains links, not copies of university materials.
 - **Optional local files** can still be opened from your device. PDFs require selectable text, up to 250 pages and 20 MB. The local file stays on your device. The PDF reader is [PDF.js 6.5.438](https://www.npmjs.com/package/pdfjs-dist/v/6.5.438) under its [Apache licence](web/pdfjs-LICENSE.txt).
 
