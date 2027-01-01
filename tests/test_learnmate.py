@@ -127,8 +127,22 @@ class StudyTests(unittest.TestCase):
             self.assertFalse(app.exception)
         self.assertEqual(app.session_state["active"], self.sid)
         click("Create another plan")
-        click("Create my plan")
-        sid = app.session_state["active"]
+        # Streamlit AppTest does not run the browser component. Submit its
+        # reviewed outline through the same persistence path and reopen it.
+        import campus
+        self.assertIsNone(app.session_state["active"])
+        sid = campus.save_custom({
+            "subject": "Economics", "project": "Review the first unit",
+            "level": "beginner", "minutes": 30, "done": {},
+            "desktop": {"title": "Economics", "resources": "", "weeks": [{
+                "theme": "Demand", "topics": ["Elasticity", "Market equilibrium"],
+                "hands_on_task": "Plot a demand curve."
+            }]}
+        })
+        app.run()
+        app.selectbox[0].select(sid).run()
+        click("Open plan")
+        self.assertEqual(app.session_state["active"], sid)
         click("Show answer")
         app.text_area[0].input("Favourite example").run()
         click("Finish topic")

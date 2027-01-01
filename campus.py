@@ -61,10 +61,8 @@ def save_custom(item):
     return sid
 
 
-def semester_data(include_documents=False):
+def semester_data():
     names = ["universities", "semesters"]
-    if include_documents:
-        names.append("academic-links")
     return {name: json.loads(asset(name + ".json")) for name in names}
 
 
@@ -88,7 +86,7 @@ export default function({parentElement,setTriggerValue,data}){
   root.started=true;
   root.dispose=mountPlanner(root,item=>setTriggerValue("outline",JSON.stringify(item)),data.directory);
 }""")
-    planner(key=key, data={"directory": semester_data(True)}, on_outline_change=handle)
+    planner(key=key, data={"directory": semester_data()}, on_outline_change=handle)
     if st.session_state.get("planner_error"):
         st.warning(st.session_state.planner_error)
 

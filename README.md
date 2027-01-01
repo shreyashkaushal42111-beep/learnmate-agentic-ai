@@ -9,7 +9,7 @@ LearnMate helps students beyond Class 12 turn a degree, exam or career goal into
 - Choose **University plan**. Enter the university, course or branch, and semester. Review the curriculum, remove electives you do not take, then check the draft before saving. Use **Personalise my plan** to explain your background, current study material and difficulties by voice or text. With an existing plan, start from **My plans → Create another plan**.
 - Choose **Talk it through** and describe your degree, semester, prior knowledge, resources and sticking points. **Find my starting point** asks follow-up questions. They are optional. **Build plan now** takes you straight to an editable draft.
 - Choose **Use my roadmap** to paste a sequence from a teacher or a video, or open a text or Markdown file. Mark topics you already know with `[x]`. **Add AI practice** adapts the exercises and preserves the original order and prior learning. **Preview my roadmap** works without AI. Save the source under **Where you study now**.
-- Choose your start and target dates, adjust the activities and mark prior learning before saving. The goal score is the percentage of topics completed. Streaks count days with dated completions and exclude topics marked as already known. The activity grid covers the last 28 days. Scores are personal.
+- Set a target date to see the study time available at one session per day. The dashboard tracks the topics you need to finish today, your streak and the last 28 days of activity. Prior learning counts towards completion but does not extend your streak. Use **Syllabus & PYQs** to return to your saved semester materials.
 - Each lesson has a **Quick quiz & assignment** option. Check your answers, ask for a worked explanation of mistakes and download the assignment or the marked quiz as a PDF. Practice questions are generated on demand and labelled separately from past exam papers.
 
 ## University coverage in India
@@ -18,11 +18,15 @@ Use **University plan** to search for a course, branch or paper code within an i
 
 | Resource | Indexed coverage |
 | --- | --- |
-| Syllabus links | 22,039 links at 314 institutions |
-| Exam paper links | 10,335 links at 32 institutions |
-| Institutions with direct document links | 333 |
-| Institutions with a university portal or document | 585 |
-| Institutions with any of these or an independent guide | 891 |
+| Syllabus links | 22,777 links at 323 institutions |
+| Past exam paper links | 31,466 links at 41 institutions |
+| Institutions with document links | 348 |
+| Institutions with a university portal or university document | 590 |
+| Institutions with at least one source, including guides | 894 |
+
+**Exam preparation.** Use the subject name or paper code, then narrow the results by year. Links include [Uttarakhand Open University](https://www.uou.ac.in/old-question-papers), [CES College](https://cescollege.ac.in/question-papers/), [KVA DAV College](https://www.kvadav.ac.in/infrastructure/library/old-question-papers/) and [My Student Library](https://www.mystudentlibrary.in/free). Each supplementary record identifies its university, college or independent provider. A collection can include several papers. Verify the code, date and scheme on the paper.
+
+**Planning without an upload.** When an exact semester list is unavailable, the planner can suggest reference topics from 12 curricula covering 68 semester outlines. These include [UGC commerce](https://www.ugc.gov.in/pdfnews/1805048_Final-B.-Com.pdf), [the AICTE draft BCA curriculum](https://suniv.ac.in/docs/BCA%20NEP%20Syllabus%202024.pdf) and [PCI pharmacy](https://pci.gov.in/en/syllabus-bachelor-of-pharmacy-b-pharm-2026-as-per-nep-2020/). State-specific references appear only in the relevant state. Select **Use these topics**, compare them with your course and add electives. **Draft a general plan with AI** provides a separate option for other courses without claiming a university match.
 
 These are metadata counts, including different editions. They do not guarantee every link works, every exam is authentic or every semester is available. Some institutions only have a scoped search. Guides from [University Paper India](https://universitypaperindia.com/university-exam-question-papers/), [GKPad](https://www.gkpad.com/university-papers/) and [Shishya](https://shishya.in/university-question-papers) are labelled separately and never used as automated document sources.
 

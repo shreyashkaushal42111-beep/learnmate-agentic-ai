@@ -207,3 +207,22 @@ dialog::backdrop{background:#0927258c}
  .line label{font-size:14px}
  input,textarea,select{font-size:16px}
 }
+:root{background:#f5f7f7}
+body{background:radial-gradient(ellipse at 8% 0,#e4f1eb88,transparent 40rem)}
+header .brand{letter-spacing:-1px}
+.hero-links{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:19px}
+.hero-links button{min-height:38px;background:#ffffff12;color:#fff;border:1px solid #ffffff70;font-size:13px;font-weight:650;padding:9px 13px;line-height:1.25}
+.hero-links button:first-child{background:#ffe0a7;color:#173c39;border-color:transparent}
+.hero-links button:hover,.hero-links button:focus-visible{background:white;color:#173c39}
+.lesson-main,.saved-term{scroll-margin-top:18px}
+.lesson-main:focus,.saved-term:focus{outline:2px solid #529b85;outline-offset:4px}
+.lesson-main .recall{background:#f5f2fc;color:#332e48;padding:17px 19px;border-radius:14px}
+.lesson-main .recall small{color:#6c5489}
+.guides:empty,.saved-term:empty,.saved-sources:empty{display:none}
+#app .lesson-main .tint{border:none;border-radius:14px;background:#eaf6ef}
+@media(max-width:620px){.hero-links{margin-top:13px;gap:5px}.hero-links button{font-size:12px;min-height:36px;padding:8px 10px}.banner:has(.hero-links)>div{width:83%}.banner .summary{flex-wrap:wrap}}
+@media(max-width:620px){
+  .banner:has(.hero-links)::before{background:linear-gradient(90deg,#153f3d 12%,#153f3ded 44%,#153f3d8a 69%,transparent 89%),linear-gradient(0deg,transparent 92px,#153f3d 122px)}
+  .banner:has(.hero-links) :is(.summary,progress){max-width:80%}
+  .hero-links button{background:#153f3ddb}
+}

@@ -83,72 +83,8 @@ def switcher():
                 st.button("Create another plan", width="stretch", on_click=activate, args=(None,))
 
 
-def assess(domain):
-    if ss.get("placement", {}).get("domain") != domain:
-        turns = []
-        first = agent.run_assessment_turn(domain, turns)
-        ss.placement = dict(domain=domain, turns=turns, result=first)
-    p = ss.placement
-    if p["result"]["complete"]:
-        level = p["result"]["skill_level"]
-        st.success("Suggested level · " + level.title())
-        st.button("Try again", on_click=lambda: ss.pop("placement", None))
-        return level
-    st.markdown(p["result"]["message"])
-    with st.form("assessment", clear_on_submit=True):
-        reply = st.text_input("Your answer", placeholder="Describe what you have tried so far.", max_chars=600)
-        if st.form_submit_button("Next question"):
-            if not reply.strip():
-                st.error("Enter an answer, even if you are just starting.")
-            else:
-                turns = list(p["turns"])
-                result = agent.run_assessment_turn(domain, turns, reply.strip())
-                p.update(turns=turns, result=result)
-                st.rerun()
-    return None
-
-
 def setup():
     campus.intake(activate)
-    with st.expander("Browse ready-made project plans"):
-        templates()
-
-
-def templates():
-    st.html("""<div class="lm welcome"><h1>Project library</h1>
-            <p>Pick a project and a session length. Start your first lesson today.</p></div>""")
-    form, summary = st.columns([1.22, 1])
-    with form, st.container(key="setup"):
-        domain = st.selectbox("Subject", list(study.courses()))
-        course = study.courses()[domain]
-        level = st.selectbox("Starting level", ["Beginner", "Intermediate", "Advanced", "Help me choose"]).lower()
-        if level == "help me choose":
-            level = assess(domain)
-        if level:
-            target = st.selectbox("Project goal", course["projects"][level], key=f"project:{domain}:{level}")
-            minutes = st.segmented_control("Time per session", study.TIMES, format_func=lambda x: f"{x} min",
-                                           default=30, selection_mode="single", required=True, width="stretch")
-            name = st.text_input("Name or nickname (optional)", placeholder="For your saved plan", max_chars=50)
-            if st.button("Create my plan", icon=":material/arrow_forward:", type="primary", width="stretch"):
-                with st.spinner("Preparing your lessons…"):
-                    sid = memory.create_student(name.strip() or "Learner", domain, level)
-                    agent.generate_roadmap(sid, target, minutes)
-                    activate(sid)
-                st.rerun()
-    with summary:
-        art = '<div class="art" aria-hidden="true"></div>'
-        topics = course["levels"][level or "beginner"]
-        card = study.lessons().get(study.title(topics[0]), {})
-        if level:
-            preview = f"""<small>Your first session</small>
-                <h2>{escape(study.title(topics[0]))}</h2>
-                <p>{escape(card.get("practice", topics[0]))}</p>
-                <span class="pill">{minutes} min</span><span class="pill">{len(topics)} topics</span>
-                <div class="goal"><small>8-week project</small><h3>{escape(target)}</h3></div>"""
-        else:
-            preview = f"""<small>Find your starting point</small><h2>{escape(domain)}</h2>
-                <p>Answer up to three questions about your experience. You can always choose a different level.</p>"""
-        st.html(f'<div class="lm preview">{art}{preview}</div>')
 
 
 def toggle(sid, key, done):
@@ -251,16 +187,16 @@ def today(sid, plan, items, done, cards, focus, due):
                           on_click=toggle, args=(sid, last, False))
         if len(items) == len(done) and not ss.focus:
             with st.container(key="complete"):
-                box("All topics complete", "Bring your project together", tag="h2")
+                box("All topics complete", "Review what you learned", tag="h2")
                 box("Your project", plan.get("final_project", "Final project"), "action")
-                st.write("Show the result, explain one choice you made and share what you would change next.")
+                st.write("Explain the key ideas from memory, then revisit the ones you missed.")
                 st.button("Review my work", on_click=go, args=("Review",), type="primary")
         else:
             week, topic = focus
             current = study.lesson(topic, items[focus])
             learn, build, check = study.session_times(plan.get("minutes", 30))
             with st.container(key="learn"):
-                box(f"Week {week} · Learn for {learn} min", study.title(topic), tag="h2")
+                box(f"{'Revisit' if focus in done else 'Today’s focus'} · {learn} min", study.title(topic), tag="h2")
                 box("", current["intro"])
                 box(f"Practice · {build} min", current["practice"], "action")
                 recall(sid, focus, current)
@@ -443,7 +379,7 @@ def workspace(sid):
     st.html(f"""<section class="banner"><div>
        <small>{escape(plan['level'].title())} <i>·</i> {stage}</small>
        <h1>{escape(plan['domain'])}</h1>
-       <div class="summary"><span>{len(done)} of {len(items)} topics</span><b>{pct}%</b></div>
+       <div class="summary"><span>{len(done)} of {len(items)} topics complete</span><b>{pct}%</b></div>
        <progress aria-label="Topics completed" value="{len(done)}" max="{len(items)}"></progress>
        </div></section>""")
     if ss.view == "Today":

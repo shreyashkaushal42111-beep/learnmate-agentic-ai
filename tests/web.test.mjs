@@ -10,8 +10,8 @@ import {retrieve, promptFor, languageFor, directAnswer, calculate} from "../_sit
 import {weekProgress} from "../_site/study.js";
 import {readPlan,changes,guestCandidates,syncQueue,desktopPlans,comparePlans} from "../_site/sync.js";
 
-import {quizReview,quizCoaching,roadmapRequest,enhancedOutline,studyAlternatives,findPapers,readOutline,planDraft,buildCustom,paceData,quizData,officialDomain,worksheetPDF} from "../_site/campus.js";
-import {listedSemesters,academicTokens,matchPublicDocuments,candidateSubjects,selectedSubjects,subjectTable} from "../_site/library.js";
+import {metricMarkup,quizReview,quizCoaching,roadmapRequest,enhancedOutline,studyAlternatives,findPapers,readOutline,planDraft,buildCustom,paceData,quizData,officialDomain,worksheetPDF} from "../_site/campus.js";
+import {modelCurricula,collectionMatches,collectionLink,listedSemesters,academicTokens,matchPublicDocuments,candidateSubjects,selectedSubjects,subjectTable} from "../_site/library.js";
 import {syllabusURL,publicSyllabus} from "../worker/materials.mjs";
 import {streamAnswer} from "../_site/online.js";
 import {semesterPageRange,pdfTextLines,studyWindow,universityMatches,exactUniversity,semesterMatch,semesterPrompt,semesterSchedule,semesterDraft,relatedDocuments,termResources,termLink} from "../_site/semester.js";
@@ -24,7 +24,7 @@ const create=(subject,level,project)=>({
 });
 
 test("Only the browser app and public data are published",()=>{
-  assert.deepEqual(fs.readdirSync(site).sort(),["academic-links.json","account.js","app.css","app.js","book.svg","campus.css","campus.js","catalog.json","cloud.js","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","india","library.js","logo.svg","online.js","papers.json","pdf.js","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt","semester.js","semesters.json","study.js","sync.js","tutor.css","tutor.js","universities.json"]);
+  assert.deepEqual(fs.readdirSync(site).sort(),["academic-links.json","account.js","app.css","app.js","book.svg","campus.css","campus.js","catalog.json","cloud.js","collections","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","india","library.js","logo.svg","online.js","papers.json","pdf.js","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt","semester.js","semesters.json","study.js","sync.js","tutor.css","tutor.js","universities.json"]);
   assert.equal(Object.keys(catalog.lessons).length,140);
   assert.deepEqual(catalog.times["30"],[10,15,5]);
 });
@@ -627,4 +627,95 @@ test("The syllabus reader accepts only the approved public PDF in the indexed sl
   };
   assert.equal((await publicSyllabus({id,slot:0},{},redirect)).status,502);
   assert.equal(callsToRedirect,1);
+});
+const collection=name=>JSON.parse(fs.readFileSync(new URL("collections/"+name+".json",site)));
+const supplement=collection("index");
+
+test("Supplementary links are public and traceable",()=>{
+  assert.ok(supplement.ids.length>=35);
+  const urls=new Set();
+  for(const id of supplement.ids){
+    assert.ok(schools.some(r=>r[0]===id));
+    for(const group of collection(id)){
+      assert.ok(["University","College","Independent"].includes(group.scope));
+      assert.ok(group.provider&&collectionLink("Source",group.source),group.source);
+      for(const [label,url] of group.items){
+        assert.ok(label&&collectionLink(label,url),url);
+        assert.ok(!urls.has(url),url);urls.add(url);
+        if(group.scope==="Independent")assert.match(url,/^https:\/\/www\.mystudentlibrary\.in\/free[/?]/);
+      }
+    }
+  }
+  assert.ok(urls.size>20000);
+  for(const url of ["http://college.ac.in","https://college.ac.in.fake.com","https://a@college.ac.in/","javascript:alert(1)"])
+    assert.equal(collectionLink("bad",url),"");
+  assert.ok(!collectionLink("<img>","https://university.ac.in").includes("<img>"));
+});
+
+test("College and independent paper indexes respect course, term and university",()=>{
+  const goa=collectionMatches(collection("U-0121"),"pyq","B.Com",4);
+  assert.ok(goa.some(x=>x.semester&&x.group.scope==="College"));
+  assert.ok(goa.every(x=>!x.title.startsWith("BA ")));
+  const papers=collectionMatches(collection("U-0215"),"pyq","BCA",2);
+  assert.ok(papers.length>20);
+  assert.ok(papers.every(x=>!x.semester||x.title.includes("Sem 2")));
+  assert.ok(papers.every(x=>x.group.scope==="Independent"));
+  assert.ok(!collectionMatches(collection("U-0318"),"pyq","BCA",2).length);
+  assert.ok(collectionMatches(collection("U-0623"),"pyq","BAHI",1).some(x=>x.title.includes("BAHI")));
+  assert.ok(!collectionMatches(collection("U-0052"),"syllabus","BA History",1).some(x=>/Bhattadev/i.test(x.title)));
+});
+
+test("Reference courses are optional, semester-specific and region-aware",()=>{
+  const find=(course,term,state)=>modelCurricula(supplement,course,term,state).models;
+  assert.equal(find("BSc Physics",5,"Kerala").length,0);
+  assert.ok(find("B.Sc. Physics",5,"Uttar Pradesh")[0].terms[4][0].includes("Classical"));
+  assert.ok(find("BSc Mathematics",1,"Tamil Nadu")[0].terms[0].includes("Differential calculus"));
+  assert.equal(find("MSc Physics",1,"Uttar Pradesh").length,0);
+  assert.equal(find("BA English",1,"Gujarat").length,0);
+  assert.ok(find("Bachelor of Commerce",1)[0].terms[0].includes("Financial accounting"));
+  for(const model of supplement.models){
+    assert.ok(collectionLink("source",model.url));
+    for(const topics of model.terms){
+      assert.ok(topics.every(t=>t&&t.length<160));
+      assert.equal(new Set(topics).size,topics.length);
+    }
+  }
+});
+
+test("Today's pace considers both completed work and time left",()=>{
+  const now=new Date(2026,6,5,12);
+  const resource="Start: 2026-07-01\nTarget: 2026-07-06";
+  assert.match(metricMarkup([now],6,1,resource,now),/2 more today/);
+  assert.match(metricMarkup([now,now,now],6,3,resource,now),/Daily goal reached/);
+  assert.match(metricMarkup([now],1,1,resource,now),/Goal complete/);
+  assert.match(metricMarkup([],1,0,"Target: 2026-07-01",now),/Target passed/);
+});
+
+test("Only first-party PDF additions get university reader slots at the end",()=>{
+  const cs=collection("index");
+  let count=0;
+  for(const id of cs.ids){
+    const data=JSON.parse(fs.readFileSync(new URL("india/"+id.slice(-2)+".json",site)));
+    const current=data[id],groups=collection(id);
+    const allowed=new Set(groups.filter(g=>g.scope==="University"&&g.kind==="syllabus").flatMap(g=>g.items.map(x=>x[1])));
+    if(!allowed.size){assert.equal(current?.extraStart,undefined);continue;}
+    const original=JSON.parse(fs.readFileSync(new URL("../web/india/"+id.slice(-2)+".json",site)))[id];
+    assert.deepEqual(current.syllabus.slice(0,current.extraStart),original?.syllabus||[]);
+    for(let i=current.extraStart;i<current.syllabus.length;i++){
+      const url=current.syllabus[i][1];
+      assert.ok(allowed.has(url));assert.equal(syllabusURL(data,id,i),new URL(url).href);count++;
+    }
+  }
+  assert.ok(count>600);
+});
+
+test("Paper dates and optional general study plans remain separate from campus data",async()=>{
+  const {paperYear}=await import("../_site/library.js");
+  const {generalCoursePrompt}=await import("../_site/semester.js");
+  assert.equal(paperYear({title:"BA · Sem 1 · 2019 scheme · Aug 2024",group:{scope:"Independent"}}),2024);
+  assert.equal(paperYear({title:"MA History"}),0);
+  const text=generalCoursePrompt({course:"BA Philosophy",semester:4,minutes:45,university:"Private name"});
+  assert.match(text,/Do not invent official/);
+  assert.match(text,/BA Philosophy; semester 4/);
+  assert.doesNotMatch(text,/Private name/);
 });

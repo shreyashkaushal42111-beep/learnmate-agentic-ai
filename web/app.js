@@ -2,7 +2,7 @@ import {mountPlanner,mountPractice,metricMarkup,saveSheet} from "./campus.js";
 import {showSavedSemester} from "./semester.js";
 import {createTutor} from "./tutor.js";
 import {mountTimer} from "./focus.js";
-import {weekProgress,lessons,title,complete,review,revise,dateKey} from "./study.js";
+import {weekProgress,lessons,complete,review,revise,dateKey} from "./study.js";
 import {planPDF} from "./pdf.js";
 import {accounts} from "./account.js";
 import {changes, readPlan} from "./sync.js";
@@ -11,13 +11,11 @@ const $=s=>document.querySelector(s);
 const app=$("#app"), dialog=$("#library"), key="learnmate.study.v1";
 const safe=value=>String(value??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-const options=(values,value)=>values.map(x=>'<option value="'+safe(x)+'" '+(x===value?"selected":"")+'>'+safe(cap(x))+'</option>').join("");
 const button=(event,label,cls="",attrs="")=>'<button type="button" data-act="'+event+'" class="'+cls+'" '+attrs+'>'+safe(label)+'</button>';
 const labels={practice:"More hands-on projects",simpler:"Simpler steps",challenge:"A harder challenge"};
 const pages=["Today","Plan","Review","AI Tutor"];
 let disposePlanner,stopTimer, catalog, plan, rows, view="Today", focus, revealed=false, undo, feedback="", tutor, tutorRoot;
 let store={plans:[],active:null},account;
-const draft={subject:"",level:"beginner",minutes:30,project:"",name:"",answers:[]};
 
 function storageWarning() {
   $("#storage").textContent="Storage unavailable. Download a PDF before leaving this page.";
@@ -45,55 +43,12 @@ function open(id) {
 
 function setup(){
   disposePlanner?.();
-  app.innerHTML='<div id="intake"></div><details class="card templates"><summary>Browse ready-made project plans</summary><div id="templates"></div></details>';
+  app.innerHTML='<div id="intake"></div>';
   disposePlanner=mountPlanner($("#intake"),item=>{
     if(!readPlan(catalog,item))throw Error("Please check the roadmap and try again.");
     store.plans.unshift(item);
     open(item.id);save();window.scrollTo(0,0);
   });
-  templates();
-}
-
-function templates() {
-  const d=draft, subject=catalog.subjects[d.subject];
-  const assess=d.level==="assess";
-  const level=assess?subject.scores[d.answers.join("")]:d.level;
-  const paths=subject.paths[level];
-  if(paths&&!Object.hasOwn(paths,d.project)) d.project=Object.keys(paths)[0];
-  const weeks=paths?.[d.project], first=weeks&&title(weeks[0].topics[0]);
-  const step=d.answers.length;
-  $("#templates").innerHTML=`<div class="intro"><h2>Project library</h2>
-    <p>Pick a project and a session length. Start your first lesson today.</p></div>
-    <div class="grid setup"><form class="card stack" id="start">
-      <label>Subject<select id="subject">${options(Object.keys(catalog.subjects),d.subject)}</select></label>
-      <label>Starting level<select id="level">${options(Object.keys(subject.paths),d.level)}
-      <option value="assess" ${assess?"selected":""}>Help me choose</option></select></label>
-      ${assess&&!level?`<section class="tint"><small>Question ${step+1} of 3</small><strong>${safe(subject.questions[step])}</strong></section>
-         <div class="choices">${["Not yet","With help","On my own"].map((t,i)=>button("assess",t,"",'data-i="'+i+'"')).join("")}</div>
-         ${step?button("back","Previous question","plain"):""}`:""}
-      ${level?`${assess?'<div class="between"><strong>Suggested level · '+cap(level)+'</strong>'+button("reset","Try again","plain")+'</div>':""}
-        <label>Project goal<select id="project">${options(Object.keys(paths),d.project)}</select></label>
-        <fieldset><legend>Time per session</legend><div class="choices">${Object.keys(catalog.times).map(n=>button("time",n+" min","",'data-i="'+n+'" aria-pressed="'+(Number(n)===d.minutes)+'"')).join("")}</div></fieldset>
-        <label>Name or nickname <span>(optional)</span><input id="name" maxlength="50" autocomplete="off" placeholder="For your saved plan" value="${safe(d.name)}"></label>
-        <button class="primary" type="submit">Create my plan <span aria-hidden="true">→</span></button>`:""}
-    </form><aside class="preview"><img alt="" src="./book.svg">
-    ${weeks?`<small>Your first session</small><h2>${safe(first)}</h2><p>${safe(catalog.lessons[first].practice)}</p>
-      <div class="pills"><span>${d.minutes} min</span><span>${weeks.flatMap(w=>w.topics).length} topics</span></div>
-      <hr><small>8-week project</small><h3>${safe(d.project)}</h3>`:
-      '<small>Find your starting point</small><h2>'+safe(d.subject)+'</h2><p>Answer three questions. Your answers help select the first lesson and project options.</p>'}
-    </aside></div>`;
-  $("#subject").onchange=e=>{d.subject=e.target.value;d.answers=[];templates();$("#subject").focus()};
-  $("#level").onchange=e=>{d.level=e.target.value;d.answers=[];templates();$("#level").focus()};
-  if(!level) return;
-  $("#project").onchange=e=>{d.project=e.target.value;templates();$("#project").focus()};
-  $("#name").oninput=e=>{d.name=e.target.value};
-  $("#start").onsubmit=e=>{
-    e.preventDefault();
-    const id=crypto.randomUUID();
-    store.plans.unshift({id,subject:d.subject,level,project:d.project,minutes:d.minutes,
-      name:$("#name").value.trim()||"Learner",done:{},notes:{},tasks:{},history:[]});
-    open(id);save();
-  };
 }
 
 const remaining=()=>rows.find(r=>!plan.done[r.id]);
@@ -103,7 +58,7 @@ const due=()=>scheduled().filter(r=>plan.done[r.id].due<=dateKey());
 const studyBtn=row=>button("study","Study","minor",'data-i="'+rows.indexOf(row)+'" aria-label="Study '+safe(row.name)+'"');
 
 function recall(row,reviewing=false) {
-  return `<div class="recall"><small>Recall</small><h3>${safe(row.question)}</h3></div>
+  return `<div class="recall"><small>Quick check</small><h3>${safe(row.question)}</h3></div>
     ${revealed?`<div class="answer"><small>Compare your answer</small>${safe(row.answer)}</div>
       ${reviewing?'<div class="choices">'+button("again","Again tomorrow")+button("knew","I remembered","primary")+'</div>':""}`
       :button("reveal","Show answer","fit")}`;
@@ -118,8 +73,9 @@ function dashboard(){
   return `<section class="banner"><div>
     <small>${safe(cap(plan.level))} <i>·</i> ${part}</small>
     <h1>${safe(plan.subject)}</h1>
-    <div class="summary"><span>${count} of ${rows.length} topics</span><b>${percent}%</b></div>
+    <div class="summary"><span>${count} of ${rows.length} topics complete</span><b>${percent}%</b></div>
     <progress aria-label="Topics complete" value="${count}" max="${rows.length}"></progress>
+    ${view==="Today"?`<div class="hero-links">${remaining()||focus?button("resume",count||focus?"Continue studying →":"Start studying →"):""}${due().length?button("reviews","Review due · "+due().length):""}${/^(Semester source|University library):/m.test(plan.desktop?.resources||"")?button("material","Syllabus & PYQs"):""}</div>`:""}
     </div></section>`;
 }
 
@@ -136,14 +92,14 @@ function weekly(){
 }
 
 function today() {
-  const row=active(), card=plan.done[row.id], reviews=due().length, [learn,practice,check]=catalog.times[plan.minutes];
+  const row=active(), card=plan.done[row.id], [learn,practice,check]=catalog.times[plan.minutes];
   const finished=!remaining()&&!focus;
   return `<div class="study-layout">${finished?"":'<div id="clock"></div>'}<div class="stack lesson">
     ${undo?button("undo","↶ Undo completion · "+undo.name,"plain fit"):""}
-    ${finished?`<section class="card stack"><small>All topics complete</small><h2>Bring your project together</h2>
-      <div class="tint">${safe(plan.project)}</div>Show the result, explain one choice you made and share what you would change next.
+    ${finished?`<section class="card stack"><small>All topics complete</small><h2>Review what you learned</h2>
+      <div class="tint">${safe(plan.project)}</div>Explain the key ideas from memory, then revisit the ones you missed.
       ${button("reviews","Review my work","primary")}</section>`:
-    `<section class="card stack lesson-main"><div><small>Week ${row.week} · Learn for ${learn} min</small><h2>${safe(row.name)}</h2>
+    `<section class="card stack lesson-main" tabindex="-1"><div><small>${card?"Revisit":"Today’s focus"} · ${learn} min</small><h2>${safe(row.name)}</h2>
       <p>${safe(row.intro)}</p></div>
       <div class="tint"><small>Practice · ${practice} min</small>${safe(row.practice)}</div>
       ${recall(row)}<p class="muted">Take ${check} min to explain the answer in your own words.</p>
@@ -151,12 +107,11 @@ function today() {
       <details class="card"><summary>My notes</summary><textarea id="note" maxlength="4000" aria-label="Lesson notes" placeholder="Write an example or a question…">${safe(plan.notes[row.id])}</textarea>
       <p class="muted">${account?.signedIn()?"Notes sync with your account.":"Notes save automatically in this browser."}</p></details>`}
     <div id="practice-block"></div></div><aside class="stack side">
-      ${reviews?button("reviews",reviews===1?"Review 1 topic due today":"Review "+reviews+" topics due today","review-link"):""}
       ${weekly()}
       <section class="card stack project"><div><small>Study goal</small><h3>${safe(plan.project)}</h3></div>
       <div><small>Week ${row.week}</small>${safe(plan.tasks[row.week]||row.task)}</div>
       ${button("coach","Ask AI tutor")}
-      <div class="recall">${(Object.hasOwn(catalog.subjects,plan.subject)?catalog.subjects[plan.subject].guides:[]).map(([name,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">'+safe(name)+' ↗</a>').join(" &nbsp; · &nbsp; ")}</div>
+      <div class="guides">${(Object.hasOwn(catalog.subjects,plan.subject)?catalog.subjects[plan.subject].guides:[]).map(([name,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">'+safe(name)+' ↗</a>').join(" &nbsp; · &nbsp; ")}</div>
     </section></aside></div>`;
 }
 
@@ -313,13 +268,17 @@ document.addEventListener("click",e=>{
   const action=b.dataset.act, i=Number(b.dataset.i);
   if(action==="close"){dialog.close();return;}
   if(action==="open"||action==="new"){open(action==="open"?b.dataset.id:null);save();window.scrollTo(0,0);return;}
-  if(!plan){
-    if(action==="time")draft.minutes=i;
-    if(action==="assess")draft.answers.push(i);
-    if(action==="back")draft.answers.pop();
-    if(action==="reset")draft.answers=[];
-    templates();
-    if(action==="time")document.querySelectorAll("[data-act=time]")[Object.keys(catalog.times).indexOf(String(i))]?.focus();
+  if(!plan)return;
+  if(action==="resume"||action==="material"){
+    const lesson=action==="resume";
+    const node=$(lesson?".lesson-main":".saved-term");
+    if(!node)return;
+    if(!lesson){
+      const panel=node.querySelector("details");
+      if(panel)panel.open=true;
+      node.tabIndex=-1;
+    }
+    node.focus({preventScroll:true});node.scrollIntoView({block:"start"});
     return;
   }
   if(action==="week"){
@@ -382,7 +341,6 @@ function resetWorkspace(signedIn){
   disposePlanner?.();disposePlanner=null;
   dialog.close();
   dialog.replaceChildren();
-  Object.assign(draft,{subject:Object.keys(catalog.subjects)[0],level:"beginner",minutes:30,project:"",name:"",answers:[]});
   store=signedIn?{plans:[],active:null}:guest();
   if(!signedIn){open(store.active);return;}
   stopTimer?.();stopTimer=null;

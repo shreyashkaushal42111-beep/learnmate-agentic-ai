@@ -100,16 +100,23 @@ export function paceData(times,total,completed,now=new Date()){
 }
 
 export function metricMarkup(times,total,count,resources="",now=new Date()){
-  const {recent,streak,best,remaining,score}=paceData(times,total,count,now);
+  const {recent,streak,best,remaining}=paceData(times,total,count,now);
   const target=resources.match(/^Target: (\d{4}-\d\d-\d\d)$/m)?.[1];
   const start=resources.match(/^Start: (\d{4}-\d\d-\d\d)$/m)?.[1];
   const today=asDay(now),days=Math.round((Date.parse(target)-Date.parse(start>today?start:today))/86400000)+1;
-  const goal=remaining===0?"Goal complete":start>today?"Start "+start:days>0?Math.ceil(remaining/days)+" topics/day by "+target:remaining+" topics left";
-  const rank=score===100?"Completed":score>=75?"Final stretch":score>=50?"Halfway":score>=25?"Building momentum":score>0?"In progress":"Ready to start";
+  const completedToday=recent.at(-1).count;
+  const daysActive=recent.filter(x=>x.count).length,topics=recent.reduce((n,x)=>n+x.count,0);
+  const before=start>today;
+  const daily=days>0?Math.ceil((remaining+completedToday)/days):0;
+  const achieved=daily>0&&completedToday>=daily;
+  const goal=!remaining?"Goal complete":before?"Starts "+start:days>0?
+    achieved?"Daily goal reached":(daily-completedToday)+" more today":target&&days<=0?"Target passed":remaining+" left";
+  const detail=!remaining?"All "+total+" topics complete":before?remaining+" topics planned":days>0?
+    completedToday+" of "+daily+" today · by "+target:completedToday+" completed today";
   return `<div class="lm-metrics">
-    <div><small>Goal score</small><strong>${score}/100</strong><span>${esc(rank)} · ${esc(goal)}</span></div>
+    <div><small>Study pace</small><strong>${esc(goal)}</strong><span>${esc(detail)}</span></div>
     <div><small>Study streak</small><strong>${streak} ${streak===1?"day":"days"}</strong><span>Personal best · ${best}</span></div>
-    <div><small>Last 28 days</small><div class="heat">${recent.map(x=>`<i title="${x.date} · ${x.count} topics completed" aria-label="${x.date}, ${x.count} completions" data-n="${Math.min(3,x.count)}"></i>`).join("")}</div><span>${recent.filter(x=>x.count).length} active days · topic completions</span></div>
+    <div><small>Last 28 days</small><div class="heat">${recent.map(x=>`<i title="${x.date} · ${x.count} topics completed" aria-label="${x.date}, ${x.count} completions" data-n="${Math.min(3,x.count)}"></i>`).join("")}</div><span>${daysActive} active ${daysActive===1?"day":"days"} · ${topics} ${topics===1?"topic":"topics"}</span></div>
   </div>`;
 }
 
@@ -119,8 +126,8 @@ export function mountPlanner(root,created,directory){
   root.innerHTML=`<section class="campus intake">
     <div class="welcome-grid">
     <div class="story">
-      <div class="eyeline">University &amp; career study</div>
-      <h1>Build your study plan</h1>
+      <div class="eyeline">Study planner</div>
+      <h1>What are you studying?</h1>
       <div class="modes">${action("degree","University plan",true)}${action("goal","Talk it through")}${action("own","Use my roadmap")}</div>
       <p class="mode-intro"></p>
       <div class="semester-slot"></div>
@@ -137,14 +144,38 @@ export function mountPlanner(root,created,directory){
       <div role="status" class="message"></div>
       <div class="privacy">${policy}</div>
     </div>
-    <aside><div class="constellation" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <aside><svg class="desk-scene" viewBox="0 0 380 138" aria-hidden="true" focusable="false" fill="none">
+        <rect width="380" height="138" rx="20" fill="#dfeeea"/>
+        <circle cx="193" cy="81" r="68" fill="#ffedc9"/>
+        <path d="M3 113Q76 73 137 97T269 93Q328 52 377 79V115Q377 135 356 135H25Q3 135 3 113" fill="#bfdcd0"/>
+        <ellipse cx="189" cy="120" rx="145" ry="8" fill="#a0c5bb"/>
+        <g stroke="#286154" stroke-width="3" stroke-linecap="round"><path d="M73 98Q80 66 64 36M74 92Q66 76 43 69M73 93Q74 68 103 58"/></g>
+        <path d="M70 55Q46 47 56 20Q79 30 70 55M64 80Q39 80 32 60Q55 57 64 80M81 76Q81 46 113 49Q107 72 81 76" fill="#438977"/>
+        <path d="M51 90H96L89 120H59Z" fill="#d47f5f"/><rect x="47" y="85" width="53" height="9" rx="4" fill="#f6aa79"/>
+        <path d="M235 96H308Q320 96 320 108T308 120H235Z" fill="#634e78"/>
+        <path d="M236 101H305Q312 101 312 108T305 115H236Z" fill="#fef6e4"/>
+        <path d="M231 74H304V96H231Q218 96 218 85T231 74" fill="#21695e"/>
+        <path d="M302 79H234Q226 79 226 85T234 91H302Z" fill="#fff6e2"/>
+        <path d="M283 85V101L277 97L271 101V85" fill="#ef9774"/>
+        <path d="M245 36H284V65Q284 74 275 74H254Q245 74 245 65Z" fill="#f1ab65"/>
+        <path d="M284 43Q308 40 296 57Q292 61 284 61" stroke="#e59b61" stroke-width="6"/>
+        <path d="M261 29Q267 24 261 19M272 28Q278 22 272 14" stroke="white" stroke-width="3" stroke-linecap="round"/>
+        <path d="M105 80L169 92H192L256 80L245 119H192Q181 126 170 119H115Z" fill="#205653"/>
+        <path d="M106 77Q139 67 181 92Q214 68 255 77L242 113Q204 108 181 119Q148 107 118 113Z" fill="#edc796"/>
+        <path d="M115 61Q153 61 181 86V116Q147 97 120 105Z" fill="#fffbef"/>
+        <path d="M243 61Q205 61 181 86V116Q211 98 240 105Z" fill="#fdf1d8"/>
+        <path d="M127 73Q151 73 170 87M128 82Q151 82 170 95M191 86Q210 73 232 72M191 94Q210 81 231 81" stroke="#c2b38e" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M178 45L188 49L218 14L209 7Z" fill="#e99767"/><path d="M178 45L175 58L188 49Z" fill="#2d605b"/>
+        <path d="M208 9L217 16" stroke="#796595" stroke-width="5"/>
+        <path d="M137 24L140 33L149 36L140 39L137 48L134 39L125 36L134 33ZM327 35L330 43L338 46L330 49L327 57L324 49L316 46L324 43Z" fill="#fff"/>
+      </svg>
       <h2>Study schedule</h2>
       ${textInput("university","University or institution","",120)}
       ${textInput("source","Where you study now · book, channel or link","",350)}
       <div class="date-row"><label>Start or resume<input type="date" name="start" value="${asDay(new Date())}"></label>
       <label>Target date<input type="date" name="target"></label></div>
       <label>Study time per session<select name="minutes">${[15,30,45,60].map(n=>`<option value="${n}" ${n===30?"selected":""}>${n} minutes</option>`).join("")}</select></label>
-      <p>These details are optional. You can edit your plan before saving.</p>
+      <div class="schedule-estimate" role="status"></div>
     </aside></div>
     <div class="preview-plan" hidden></div>
     <div class="finder"></div>
@@ -153,12 +184,25 @@ export function mountPlanner(root,created,directory){
   const story=input("story"),outline=input("outline"),follow=$(".follow-up"),panel=$(".preview-plan"),msg=$(".message");
   const semester=mountSemester($(".semester-slot"),result=>{
     if(get("start")&&get("target")&&get("start")>get("target")){
-      msg.textContent="Please choose a deadline after the start date.";input("target").focus();return;
+      msg.textContent="Choose a target date on or after your start date.";input("target").focus();return;
     }
     draft=result.rows;background=result.background;
     preview(result);
-  },()=>({minutes:get("minutes"),start:get("start"),target:get("target")}),directory);
-  for(const k of ["minutes","start","target"])input(k).onchange=()=>semester.timeChanged();
+  },()=>({minutes:get("minutes"),start:get("start"),target:get("target")}),directory,planDraft);
+  function estimate(){
+    const start=get("start")||asDay(new Date()),target=get("target");
+    const output=$(".schedule-estimate");
+    const days=target?Math.round((Date.parse(target)-Date.parse(start))/86400000)+1:0;
+    const invalid=!!target&&(!Number.isFinite(days)||days<1);
+    input("target").setAttribute("aria-invalid",String(invalid));
+    output.classList.toggle("invalid",invalid);
+    const mins=days*Number(get("minutes"));
+    const duration=[Math.floor(mins/60)?Math.floor(mins/60)+"h":"",mins%60?mins%60+"m":""].filter(Boolean).join(" ");
+    output.textContent=invalid?"Choose a target date on or after your start date.":target?
+      days+" "+(days===1?"day":"days")+" · "+duration+" at one session per day":"Set an optional target date to see how much study time you have.";
+  }
+  estimate();
+  for(const k of ["minutes","start","target"])input(k).onchange=()=>{estimate();semester.timeChanged();};
   activeVoice.push(dictation($(".speech"),story));
   resourceFinder($(".finder"),{});
   input("university").onchange=()=>resourceFinder($(".finder"),{university:get("university")});
@@ -179,7 +223,7 @@ export function mountPlanner(root,created,directory){
     for(const stop of activeVoice)stop();
     semester.toggle(degree);
     for(const node of [$(".story-label"),$(".speech"),$(".story>.lineup"),input("university").parentElement,input("source").parentElement,$(".finder")])node.hidden=degree;
-    $(".mode-intro").textContent=degree?"Find your syllabus and past papers. LearnMate can read indexed university PDFs and use Cloudflare AI to identify subjects and draft a plan.":
+    $(".mode-intro").textContent=degree?"Find your syllabus and past papers, then build a plan for your semester.":
       own?"Bring a syllabus or a roadmap you already follow.":"Tell me what you know and where you’re stuck.";
     $(".import-box").hidden=!own;
     $(".story-label b").textContent=own?"Your goal, current source or difficulty (optional)":"What would you like help with?";
@@ -232,7 +276,7 @@ export function mountPlanner(root,created,directory){
       msg.textContent="Please describe your course or goal first.";story.focus();return;
     }
     if(get("start")&&get("target")&&get("start")>get("target")){
-      msg.textContent="Please choose a deadline after the start date.";return;
+      msg.textContent="Choose a target date on or after your start date.";return;
     }
     background=[get("story"),...(!own?all(".reply").map((r,i)=>r.value.trim()?all(".prompt")[i].textContent+" "+r.value.trim():""):[])].filter(Boolean).join("\n");
     const context=["University","Source","Start","Target","Minutes"].map(k=>get(k.toLowerCase())?k+": "+get(k.toLowerCase()):"").filter(Boolean).join("\n");

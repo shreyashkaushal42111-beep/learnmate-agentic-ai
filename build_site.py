@@ -3,8 +3,10 @@ import itertools
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import tempfile
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
 
@@ -39,6 +41,37 @@ def catalog():
         }
 
 
+def enable_reading(library, directory, hosts, ids):
+    """Append same-university syllabus PDFs without changing existing reader positions."""
+    for key in ids:
+        groups = json.loads((directory / (key + ".json")).read_text(encoding="utf-8"))
+        rows = [item for group in groups if group["scope"] == "University"
+                and group["kind"] == "syllabus" for item in group["items"]]
+        if not rows:
+            continue
+        host = hosts[key]
+        base = host.removeprefix("www.")
+        path = library / (key[-2:] + ".json")
+        shard = json.loads(path.read_text(encoding="utf-8"))
+        record = shard.setdefault(key, dict(host=host, syllabus=[], pyq=[], portals=[]))
+        known = {u for _, u in record["syllabus"] + record["pyq"]}
+        record["extraStart"] = len(record["syllabus"])
+        for title, url in rows:
+            parsed = urlsplit(url)
+            if (not base or parsed.scheme != "https" or parsed.netloc != parsed.hostname
+                    or parsed.fragment or not parsed.path.lower().endswith(".pdf")
+                    or not (parsed.hostname == base or parsed.hostname.endswith("." + base))):
+                raise ValueError(f"Unexpected academic source for {key}")
+            # Keep links blocked by the reader's URL rules in the link-only
+            # collection. Some legitimate filenames include the word Session.
+            if re.search(r"token|signature|login|logout|session|register|delete", url, re.I):
+                continue
+            if url not in known and len(record["syllabus"]) < 5000:
+                record["syllabus"].append([title, url])
+                known.add(url)
+        path.write_text(json.dumps(shard, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
 def build(target):
     target.mkdir(parents=True, exist_ok=True)
     client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js",
@@ -47,7 +80,7 @@ def build(target):
               "universities.json", "semesters.json", "academic-links.json",
               "pdf.min.mjs", "pdf.worker.min.mjs", "pdfjs-LICENSE.txt")
     artwork = ("book.svg", "logo.svg", "horizon.svg")
-    safe = {*client, *artwork, "catalog.json", "india"}
+    safe = {*client, *artwork, "catalog.json", "india", "collections"}
     if any(f.name not in safe or f.is_symlink() for f in target.iterdir()):
         raise ValueError("Use an empty directory for the site build")
     for name in client:
@@ -61,6 +94,21 @@ def build(target):
         raise ValueError("Unexpected file in the university directory")
     for name in shards:
         shutil.copyfile(ROOT / "web" / "india" / name, library / name)
+    sources = ROOT / "web" / "collections"
+    directory = target / "collections"
+    directory.mkdir(exist_ok=True)
+    manifest = json.loads((sources / "index.json").read_text(encoding="utf-8"))
+    schools = {row[0]: row[3] for row in json.loads((ROOT / "web" / "universities.json").read_text(encoding="utf-8"))}
+    if not set(manifest["ids"]).issubset(schools):
+        raise ValueError("Unknown library collection")
+    names = {"index.json", *(key + ".json" for key in manifest["ids"])}
+    if any(f.name not in names or f.is_symlink() or not f.is_file() for f in directory.iterdir()):
+        raise ValueError("Unexpected file in supplementary collections")
+    for name in names:
+        if (sources / name).is_symlink():
+            raise ValueError("Unexpected collection link")
+        shutil.copyfile(sources / name, directory / name)
+    enable_reading(library, directory, schools, manifest["ids"])
     data = catalog()
     (target / "catalog.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Exported {len(data['subjects'])} subjects and {len(data['lessons'])} lessons.")

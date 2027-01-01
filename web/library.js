@@ -9,6 +9,68 @@ const libWords=["","first","second","third","fourth","fifth","sixth","seventh","
 const libraryEscape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const degreeName=/^(?:btech|mtech|be|me|bsc|msc|ba|ma|bcom|mcom|bca|mca|bba|mba|bpharm|mpharm|barch|llb|llm|bed|med|mbbs|bds|bpt|bfa|bdes|bvoc|dpharm|msw)$/;
 
+// Public catalogues contain links and bibliographic labels only. The PDF reader
+// accepts positions from the university shard, never links from these catalogues.
+const collectionCache=new Map();
+async function collectionFile(name){
+  if(!collectionCache.has(name)){
+    const base=import.meta.url.startsWith("blob:")?archiveBase:import.meta.url;
+    collectionCache.set(name,fetch(new URL("collections/"+name+".json",base),{
+      credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(14000)
+    }).then(r=>{if(!r.ok)throw Error("collection");return r.json();})
+      .catch(error=>{collectionCache.delete(name);throw error;}));
+  }
+  return collectionCache.get(name);
+}
+
+export function collectionLink(title,href){
+  try{
+    const u=new URL(href);
+    if(u.protocol!=="https:"||u.port||u.username||u.password||
+        !/(?:^|\.)(?:ac\.in|edu\.in|gov\.in)$/.test(u.hostname)&&
+        !["drive.google.com","www.mystudentlibrary.in","pyqsearch.in"].includes(u.hostname))return "";
+    return `<a target="_blank" rel="noopener noreferrer" href="${libraryEscape(u.href)}">${libraryEscape(title)} ↗</a>`;
+  }catch{return "";}
+}
+
+export function modelCurricula(index,course,semester,state){
+  const words=s=>academicTokens(s).filter(w=>!["nep","cbcs","general","regular"].includes(w)).sort().join(" ");
+  const input=words(course);
+  const models=index.models.filter(m=>(!m.state||m.state===state)&&m.terms[Number(semester)-1]?.length&&
+    m.names.some(n=>words(n)===input)).sort((a,b)=>Number(!!b.state)-Number(!!a.state));
+  const tokens=academicTokens(course);
+  const subject=tokens.filter(t=>!degreeName.test(t)&&t!=="hons").join(" ");
+  const alias={bcom:"commerce",mcom:"commerce",mba:"mba",llb:"law",llm:"law",bed:"education",med:"education",msw:"social work education"};
+  const target=subject||alias[tokens[0]];
+  const subjects=index.subjects.filter(([n])=>target&&academicTokens(n).join(" ").replace("political sciences","political science")===target);
+  return {models,subjects};
+}
+
+export function paperYear(item){
+  const dates=item.title.match(/\b(?:19\d\d|20[0-2]\d)\b/g);
+  if(!dates)return 0;
+  return Number(item.group?.scope==="Independent"?dates.at(-1):dates[0]);
+}
+
+export function collectionMatches(groups,kind,query,semester,codes=[]){
+  const degree=academicTokens(query).find(t=>degreeName.test(t));
+  const hits=[];
+  for(const group of groups){
+    if(group.kind!==kind&&!(kind==="pyq"&&group.kind==="collection"))continue;
+    let rows=query?matchPublicDocuments(group.items,query,semester,codes):group.items.map(([title,url])=>({title,url}));
+    if(query&&degree&&!rows.length&&group.kind==="collection"){
+      // A course-wide collection is explicitly labelled, never a branch match.
+      rows=matchPublicDocuments(group.items,degree,semester).map(r=>({...r,broad:true}));
+    }
+    for(const row of rows)hits.push({...row,group});
+  }
+  if(!query)return hits;
+  return hits.sort((a,b)=>Number(b.byCode||false)-Number(a.byCode||false)||
+    Number(b.includesTerm||false)-Number(a.includesTerm||false)||
+    Number(a.group.scope==="Independent")-Number(b.group.scope==="Independent")||
+    (b.year||0)-(a.year||0));
+}
+
 export async function universityLibrary(school){
   const [id,,,host]=school;
   if(!/^U-\d{4,6}$/.test(id))return null;
@@ -30,7 +92,7 @@ export function academicTokens(value){
   const cleaned=value.normalize("NFKC").toLowerCase().replace(/\./g,"")
     .replace(/(?:bachelor|master)(?:'s)?\s+(?:of\s+)?(technology|engineering|science|commerce|arts|computer applications?|business administration|education|pharmacy)\b/g,(s,field)=>
       s[0]+({technology:"tech",engineering:"e",science:"sc",commerce:"com",arts:"a",education:"ed",pharmacy:"pharm"}[field]||(field.startsWith("computer")?"ca":"ba")))
-    .replace(/\b([bm])\s+(tech|sc|com|ca|ba|ed|pharm|arch)\b/g,"$1$2")
+    .replace(/\b([bm])\s+(tech|sc|com|ca|ba|ed|pharm|arch|a|e)\b/g,"$1$2")
     .replace(/\b(?:cse|comp sci|computer science (?:and |& )?engineering)\b/g,"computer science")
     .replace(/\b(?:ece|electronics (?:and |& )?communication engineering)\b/g,"electronics communication")
     .replace(/\b(?:it|information technology)\b/g,"information technology")
@@ -40,9 +102,7 @@ export function academicTokens(value){
   return cleaned.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
 }
 
-export function listedSemesters(label){
-  const result=new Set();
-  const line=label.toLowerCase().replace(/[_.():]/g," ").replace(/[–—-]/g," - ");
+const semesterPatterns=(()=>{
   const values=[...libraryRoman,...libWords].filter(Boolean).sort((a,b)=>b.length-a.length).join("|");
   const num=`(?:${values}|1[0-2]|[1-9])(?:st|nd|rd|th)?`;
   const group=`${num}(?:\\s*(?:&|,|and|to|-|/)\\s*${num}){0,11}`;
@@ -50,6 +110,14 @@ export function listedSemesters(label){
   // Prefer numbers following the semester label to prevent part numbers winning.
   const suffix=new RegExp(`\\bsem(?:ester)?s?\\s*(?:-\\s*)?(${group})\\b`,"gi");
   const prefix=new RegExp(`\\b(${group})\\s*(?:-\\s*)?sem(?:ester)?s?\\b`,"gi");
+  return {prefix,suffix};
+})();
+
+export function listedSemesters(label){
+  if(!/sem/i.test(label))return [];
+  const result=new Set();
+  const line=label.toLowerCase().replace(/([a-z])sem(\d)\b/g,"$1 sem $2").replace(/\bsem(?=\d)/g,"sem ").replace(/[_.():]/g," ").replace(/[–—-]/g," - ");
+  const {prefix,suffix}=semesterPatterns;
   const matches=[...line.matchAll(suffix)];
   const val=s=>Number(s.replace(/^(\d+)(?:st|nd|rd|th)$/,"$1"))||Math.max(libraryRoman.indexOf(s),libWords.indexOf(s));
   for(const m of matches.length?matches:line.matchAll(prefix)){
@@ -73,8 +141,10 @@ export function matchPublicDocuments(items,course,semester,codes=[]){
     const labels=academicTokens(title);
     const byCode=ids.size&&Array.from(title.matchAll(/\b(?:[A-Z]{2,7}[- ]?)?\d[A-Z0-9]{2,11}\b/gi),m=>codeKey(m[0])).some(x=>ids.has(x));
     if(!byCode&&degree&&labels.some(w=>degreeName.test(w))&&!labels.includes(degree))return;
-    const matches=words.every(w=>labels.includes(w));
-    const subjectOnly=degree&&words.length>1&&!labels.some(w=>degreeName.test(w))&&words.filter(w=>w!==degree).every(w=>labels.includes(w));
+    const matches=words.every(w=>labels.includes(w))||
+      (words.length===1&&words[0].length>=4&&/\d/.test(words[0])&&codeKey(title).includes(codeKey(words[0])));
+    const wrongLevel=degree&&((degree.startsWith("b")&&labels.includes("pg"))||(degree.startsWith("m")&&labels.includes("ug")));
+    const subjectOnly=degree&&!wrongLevel&&words.length>1&&!labels.some(w=>degreeName.test(w))&&words.filter(w=>w!==degree).every(w=>labels.includes(w));
     if(!matches&&!subjectOnly&&!byCode)return;
     const years=title.match(/\b20[012]\d\b/g)||[];
     const score=(byCode?16:0)+(matches?8:0)+(sems.length===1?4:sems.length?2:0);
@@ -150,8 +220,9 @@ export async function fetchListedSyllabus(id,item,signal){
 export function mountLibrary(root,info,tools){
   let current=true,job,debounce;
   const {school,course,semester,match}=info;
-  if(!school)return ()=>{};
+  let autoRead=true;
   const stop=()=>{current=false;clearTimeout(debounce);job?.abort();};
+  stop.pause=()=>{autoRead=false;job?.abort();job=null;};
   const alive=()=>current&&root.isConnected;
   const $=selector=>root.querySelector(selector);
   const showLink=(name,url)=>{
@@ -219,25 +290,52 @@ export function mountLibrary(root,info,tools){
   }
   async function open(){
     if(!alive())return;
-    root.innerHTML='<p role="status">Checking the university library…</p>';
-    let entry;
-    try{entry=await universityLibrary(school);}catch{if(alive())root.innerHTML="<p>Library unavailable. Try the university links below.</p>";return;}
+    root.innerHTML='<p role="status">Checking study materials…</p>';
+    const [campus,catalogue]=await Promise.allSettled([
+      school?universityLibrary(school):null,collectionFile("index")
+    ]);
     if(!alive())return;
-    if(!entry){root.replaceChildren();return;}
+    const entry=campus.value||{portals:[],syllabus:[],pyq:[]};
+    const index=catalogue.value||{models:[],subjects:[],ids:[]};
+    let groups=[],partial=campus.status==="rejected"||catalogue.status==="rejected";
+    if(school&&index.ids.includes(school[0])&&/^U-\d{4,6}$/.test(school[0])){
+      try{groups=await collectionFile(school[0]);}catch{partial=true;}
+    }
+    if(!alive())return;
+    const promoted=new Set(entry.syllabus.slice(entry.extraStart??entry.syllabus.length).map(r=>r[1]));
+    if(promoted.size)groups=groups.map(g=>g.kind==="syllabus"?{...g,items:g.items.filter(r=>!promoted.has(r[1]))}:g);
     const portals=entry.portals.filter(([,href])=>!school[5].some(([,url])=>url===href));
-    const total=entry.syllabus.length+entry.pyq.length;
+    const total=entry.syllabus.length+entry.pyq.length+groups.reduce((n,g)=>n+g.items.length,0);
+    const {models,subjects}=modelCurricula(index,course,semester,school?.[2]);
+    const archives=groups.filter(g=>g.kind==="archive").map(g=>collectionLink(g.scope+" · "+g.provider,g.source)).join(" ");
     const guides=(entry.guides||[]).filter(([,url])=>/^https:\/\/(?:shishya\.in|www\.gkpad\.com|universitypaperindia\.com)\/[\w/-]+$/.test(url));
     const guideLinks=guides.map(([label,url])=>`<a target="_blank" rel="noopener noreferrer" href="${libraryEscape(url)}">${libraryEscape(label)} ↗</a>`).join(" ");
-    if(!total&&!portals.length&&!guides.length){root.replaceChildren();return;}
+    if(!total&&!portals.length&&!archives&&!guides.length&&!partial&&!subjects.length&&!models.length){root.replaceChildren();return;}
     root.innerHTML=`<section class="uni-library">
-      <div class="eyeline">${total||portals.length?"University library":"External guides"}</div>
-      ${total?`<p>Filter by course, paper code or subject. Check the year and scheme on the source.</p>
-      <div class="lib-fields"><input aria-label="Search this university’s documents" placeholder="Course, paper code or subject" maxlength="120" value="${libraryEscape(course)}">
+      <div class="eyeline">Study materials</div>
+      ${partial?"<p>Some sources are unavailable. Check the links below or try again later.</p>":""}
+      ${total?`<div class="lib-fields"><input aria-label="Search this university’s documents" placeholder="Course, paper code or subject" maxlength="120" value="${libraryEscape(course)}">
       <button type="button">All documents</button></div>
       <div class="archive-hits"></div><div class="public-reader"></div>`:""}
       ${portals.length?`<details><summary>More university archives</summary><div class="term-sources">${portals.map(([label,url])=>showLink(label,url)).join(" ")}</div></details>`:""}
-      ${guideLinks?`<div class="term-sources"><p>Independent guides · availability and accuracy vary.</p>${guideLinks}</div>`:""}
+      ${archives?`<div class="term-sources">${archives}</div>`:""}
+      ${!match?models.map((m,i)=>`<details class="model-reference" ${!total&&!i?"open":""}>
+        <summary>${libraryEscape(m.provider)} · Semester ${Number(semester)}</summary>
+        <p>Reference topics only. Check your university’s scheme and add your electives.</p>
+        <ul>${m.terms[semester-1].map(t=>"<li>"+libraryEscape(t)+"</li>").join("")}</ul>
+        ${collectionLink("View curriculum",m.url)}
+        ${tools.use?`<button class="main-act" type="button" data-model="${i}">Use these topics</button>`:""}
+      </details>`).join(""):""}
+      ${subjects.length&&!models.length&&!match?`<div class="term-sources"><p>General reference · check your university’s scheme.</p>${subjects.map(([title,href])=>collectionLink("UGC model · "+title,href)).join(" ")}</div>`:""}
+      ${guideLinks?`<details><summary>Other study guides</summary><p>Independent sources. Check the syllabus year and exam scheme.</p><div class="term-sources">${guideLinks}</div></details>`:""}
     </section>`;
+    for(const b of root.querySelectorAll("[data-model]"))b.onclick=()=>{
+      const model=models[b.dataset.model];
+      if(!alive()||!collectionLink("source",model.url))return;
+      clearTimeout(debounce);job?.abort();job=null;
+      $(".public-reader")?.replaceChildren();
+      tools.use(model.terms[semester-1],model.url,model.provider);
+    };
     if(!total)return;
     const input=$(".lib-fields input"),results=$(".archive-hits");
     function draw(original=false){
@@ -245,24 +343,52 @@ export function mountLibrary(root,info,tools){
       const query=input.value.trim(),codes=original?match?.rows.map(r=>r.code)||[]:[];
       const rows=kind=>query?matchPublicDocuments(entry[kind],query,semester,codes):
         entry[kind].map(([title,url],slot)=>({title,url,slot}));
-      const lists=[rows("syllabus"),rows("pyq")];
+      const official=rows("syllabus");
+      const lists=[[...official,...collectionMatches(groups,"syllabus",query,semester,codes)],
+        [...rows("pyq"),...collectionMatches(groups,"pyq",query,semester,codes)]];
       results.replaceChildren();
-      const readable=/(?:^|\.)(?:ac\.in|edu\.in|gov\.in|res\.in|edu)$/.test(school[3]);
-      for(const [k,hits] of lists.entries()){
+      const readable=school&&/(?:^|\.)(?:ac\.in|edu\.in|gov\.in|res\.in|edu)$/.test(school[3]);
+      if(!lists.some(list=>list.length)){
+        results.innerHTML="<p>No matching titles. Try a subject or paper code, or open all documents.</p>";
+      }
+      const reference=$(".model-reference");
+      if(reference&&original&&!lists[0].length)reference.open=true;
+      for(const [k,allHits] of lists.entries()){
+        let hits=allHits;
+        if(!hits.length)continue;
         const section=document.createElement("div");
-        section.innerHTML=`<h4>${k?"Past paper links":"Syllabus links"} · ${hits.length}</h4>`;
-        if(!hits.length)section.innerHTML+=`<p>${entry[k?"pyq":"syllabus"].length?"No title matches. Try a subject name or paper code.":"No public PDFs indexed in this collection."}</p>`;
+        const header=document.createElement("div");
+        header.className="paper-filter";
+        const heading=document.createElement("h4");
+        const countLinks=()=>{heading.textContent=(k?"Past papers":"Syllabi")+" · "+hits.length.toLocaleString("en-IN")+" "+(hits.length===1?"link":"links");};
+        header.append(heading);countLinks();
+        if(k){
+          const years=[...new Set(hits.map(paperYear).filter(Boolean))].sort((a,b)=>b-a);
+          if(years.length>1){
+            const filter=document.createElement("select");
+            filter.setAttribute("aria-label","Exam year");
+            filter.innerHTML='<option value="">All years</option>'+years.map(y=>`<option>${y}</option>`).join("");
+            filter.onchange=()=>{
+              hits=filter.value?allHits.filter(h=>paperYear(h)===Number(filter.value)):allHits;
+              shown=0;section.replaceChildren(header);countLinks();more();
+            };
+            header.append(filter);
+          }
+        }
+        section.append(header);
         let shown=0;
         const next=document.createElement("button");
         next.type="button";next.textContent="More results";
         const more=()=>{
           for(const item of hits.slice(shown,shown+(shown?12:4))){
-            const a=showLink(item.title,item.url);
+            const g=item.group,a=g?collectionLink(item.title,item.url):showLink(item.title,item.url);
             if(!a)continue;
             const li=document.createElement("div");
             li.className="archive-file";
-            li.innerHTML=`<div>${a}<p>${item.byCode?"Paper code match":item.semester?`Semester ${semester} in title`:item.includesTerm?`Includes semester ${semester}`:"Check semester"}</p></div>`;
-            if(!k&&readable&&tools.use){
+            const scope=item.byCode?"Paper code match":item.semester?`Semester ${semester}`:item.includesTerm?`Includes semester ${semester}`:"Check semester";
+            const origin=g?collectionLink(g.scope+" · "+g.provider,g.source):"University";
+            li.innerHTML=`<div>${a}<p>${origin} · ${item.broad?"Course-wide · ":""}${scope}</p></div>`;
+            if(!g&&!k&&readable&&tools.use&&item.slot<5000&&!/token|signature|login|logout|session|register|delete/i.test(item.url)){
               const b=document.createElement("button");
               b.type="button";b.textContent="Read syllabus";
               b.onclick=()=>{clearTimeout(debounce);read(item);$(".public-reader").scrollIntoView({block:"nearest"});};
@@ -275,14 +401,18 @@ export function mountLibrary(root,info,tools){
         };
         more();results.append(section);
       }
-      const first=lists[0][0];
+      const first=official[0];
       const specific=first?.includesTerm||academicTokens(course).length>1;
-      const single=lists[0].length===1||(first?.includesTerm&&lists[0].filter(x=>x.includesTerm&&x.full).length===1);
-      if(original&&!match&&readable&&tools.use&&specific&&first?.full&&single&&academicTokens(course).some(x=>degreeName.test(x))){
-        debounce=setTimeout(()=>{if(alive()&&tools.canRead())read(first,true);},950);
+      const single=official.length===1||(first?.includesTerm&&official.filter(x=>x.includesTerm&&x.full).length===1);
+      if(original&&autoRead&&!match&&readable&&tools.use&&specific&&first?.full&&!promoted.has(first.url)&&single&&academicTokens(course).some(x=>degreeName.test(x))){
+        debounce=setTimeout(()=>{if(alive()&&autoRead&&tools.canRead())read(first,true);},950);
       }
     }
-    input.oninput=()=>draw();
+    input.oninput=()=>{
+      clearTimeout(debounce);job?.abort();job=null;
+      $(".public-reader").replaceChildren();results.replaceChildren();
+      debounce=setTimeout(()=>{if(alive())draw();},180);
+    };
     $(".lib-fields button").onclick=()=>{input.value="";draw();input.focus();};
     draw(true);
   }
