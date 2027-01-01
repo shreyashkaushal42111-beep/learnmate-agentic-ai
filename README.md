@@ -16,12 +16,14 @@ LearnMate helps students beyond Class 12 turn a degree, exam or career goal into
 
 Use **University plan** to search for a course, branch or paper code within an institution. The library handles Roman numerals and semester ranges. **Read syllabus** opens eligible public PDFs without an upload. When a single semester-specific title matches, LearnMate can suggest the subjects and draft a plan. Otherwise choose a document and confirm the relevant lines. Check the academic year and regulation before studying.
 
+Choose **View or print subject list** for any indexed semester. The page opens the saved subject names and codes even when the original university PDF has moved. You can print the list or save it as a PDF. Five outlines at two universities currently use this fallback in place of unavailable source files.
+
 | Resource | Indexed coverage |
 | --- | --- |
-| Syllabus links | 29,139 links at 519 institutions |
+| Syllabus links | 29,134 links at 517 institutions |
 | Past exam paper links | 33,860 links at 48 institutions |
-| Institutions with document links | 545 |
-| Additional programme outlines and course pages | 717 links at 67 institutions |
+| Institutions with document links | 543 |
+| Additional programme outlines and course pages | 722 links at 69 institutions |
 | Independent paper listings | 5,584 links at 59 institutions |
 | Course collections | 2,435 links at 32 institutions |
 | Institutions with a university portal or university document | 845 |

@@ -49,7 +49,8 @@ export function semesterMatch(index,id,course,semester){
   const rows=program.terms[semester].map(([code,title,url])=>({
     code,title,url,papers:index.byCode[termCode(id,code)]||[]
   }));
-  return {program,semester,rows,source:program.sources?.[semester]||program.source,
+  const outline="https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/outline.html#"+id+"/"+program.key+"/"+semester;
+  return {program,semester,rows,outline,source:program.sourceUnavailable?outline:program.sources?.[semester]||program.source,
     exams:program.exams?.[semester]||[],archives:program.archives||[]};
 }
 
@@ -87,7 +88,9 @@ export function termResources({school,university,course,semester,match,docs=[]})
   const papers=match?.rows.filter(r=>r.papers.length)||[];
   const pdfs=[...new Map((match?.rows||[]).filter(r=>r.url).map(r=>[r.url,[r.title,r.url]])).values()];
   const portals=school?.[5]||[];
-  const syllabus=match?termLink("Syllabus source",match.source)+links(pdfs.map(([name,url])=>[pdfs.length===1?"Semester syllabus PDF":name,url])):"";
+  const syllabus=match?termLink("View or print subject list",match.outline)+
+    (match.program?.sourceUnavailable?"":termLink("Syllabus source",match.source))+
+    links(pdfs.map(([name,url])=>[pdfs.length===1?"Semester syllabus PDF":name,url])):"";
   const related=relatedDocuments(docs,course,semester);
   return `<div class="term-sources">${syllabus}
     ${papers.length?`<h4>Previous papers by subject code</h4>${papers.map(r=>`<div><b>${termEscape(r.code)}</b> ${links(r.papers)}</div>`).join("")}`:""}

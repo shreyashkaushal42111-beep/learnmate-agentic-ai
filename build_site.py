@@ -77,7 +77,7 @@ def build(target):
     client = ("index.html", "app.css", "app.js", "study.js", "pdf.js", "sync.js", "cloud.js", "account.js",
               "google.svg", "focus.js", "focus.css", "dashboard.css", "tutor.js", "tutor.css",
               "online.js", "campus.js", "campus.css", "papers.json", "semester.js", "library.js",
-              "universities.json", "semesters.json", "academic-links.json",
+              "universities.json", "semesters.json", "academic-links.json", "outline.html",
               "pdf.min.mjs", "pdf.worker.min.mjs", "pdfjs-LICENSE.txt")
     artwork = ("book.svg", "logo.svg", "horizon.svg")
     safe = {*client, *artwork, "catalog.json", "india", "collections"}

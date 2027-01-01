@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Semester outline · LearnMate</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px/1.55 system-ui,sans-serif;color:#1b3432;background:#eff5f2;margin:0;padding:clamp(12px,4vw,54px)}
+main{background:white;max-width:800px;margin:auto;padding:clamp(20px,5vw,52px);border:1px solid #d9e6df;border-radius:22px}
+nav,header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{border-bottom:1px solid #dee6e3;padding-bottom:20px}
+a{color:#126956;font-weight:650;text-underline-offset:3px}
+nav a{text-decoration:none;font-size:20px;letter-spacing:-.04em}
+button{font:inherit;background:#116953;color:white;font-weight:650;border:0;padding:9px 16px;border-radius:12px;cursor:pointer}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.2;margin:10px 0;letter-spacing:-.035em}
+header{color:#49625b;margin:24px 0 8px}
+header b{color:#23644e;background:#e4f5ea;padding:5px 13px;border-radius:24px}
+p{color:#455f58;margin:10px 0}
+table{width:100%;border-collapse:collapse;margin:24px 0;overflow-wrap:anywhere}
+td,th{border-bottom:1px solid #dee6e3;padding:12px 8px;text-align:left;vertical-align:top}
+thead{font-size:13px;color:#486559;background:#eff6f2}
+tbody th{width:28%;color:#20594c;font-weight:600}
+footer{font-size:14px;overflow-wrap:anywhere}
+@media print{body,main{padding:0;background:white;border:none}nav button{display:none}nav{padding-bottom:6px}body,footer{font-size:10pt}td,th{padding:6px}tr{break-inside:avoid}h1{font-size:18pt}a{color:inherit}footer a::after{content:" (" attr(href) ")"}}
+</style>
+</head>
+<body>
+<main>
+  <nav><a href="./">LearnMate</a><button hidden type="button">Print or save PDF</button></nav>
+  <p id="status" role="status">Finding your semester subjects…</p>
+  <article hidden>
+    <header><span id="university"></span><b id="term"></b></header>
+    <h1></h1>
+    <p id="scheme"></p>
+    <table aria-label="Semester subjects">
+      <thead><tr><th scope="col">Paper code</th><th scope="col">Subject</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <footer>
+      <p>Study outline based on the listed curriculum. Confirm your batch, electives and current requirements with your university.</p>
+      <div id="source"></div>
+    </footer>
+  </article>
+</main>
+<script type="module">
+const el=q=>document.querySelector(q);
+const read=async name=>{
+  const response=await fetch("./"+name+".json",{credentials:"omit"});
+  if(!response.ok)throw Error();
+  return response.json();
+};
+let directory;
+async function display(){
+  const current=location.hash;
+  el("button").hidden=el("article").hidden=true;
+  el("#status").hidden=false;
+  el("#status").textContent="Finding your semester subjects…";
+  try{
+    const parts=/^#(U-\d{4,6})\/([\w-]+)\/(1[0-2]|[1-9])$/.exec(current);
+    if(!parts)throw Error();
+    const [,id,key,semester]=parts;
+    directory??=Promise.all([read("universities"),read("semesters")]);
+    const [schools,index]=await directory;
+    if(location.hash!==current)return;
+    const campus=schools.find(s=>s[0]===id);
+    const program=index.programs[id]?.find(p=>p.key===key);
+    const rows=program?.terms[semester];
+    if(!campus||!rows?.length)throw Error();
+    document.title=program.title+" · Semester "+semester+" · LearnMate";
+    el("#university").textContent=campus[1]+" · "+campus[2];
+    el("#term").textContent="Semester "+semester;
+    el("h1").textContent=program.title;
+    el("#scheme").textContent=program.scheme;
+    el("tbody").replaceChildren();
+    for(const [code,title] of rows){
+      const tr=el("tbody").insertRow();
+      const th=document.createElement("th");
+      th.scope="row";th.textContent=code;
+      tr.append(th);tr.insertCell().textContent=title;
+    }
+    const source=el("#source");
+    source.replaceChildren();
+    const url=new URL(program.sources?.[semester]||program.source);
+    if(program.sourceUnavailable){
+      source.textContent="The original file on "+url.hostname+" is unavailable. This outline retains the previously indexed subjects.";
+    }else if(url.protocol==="https:"&&!url.username&&!url.password&&!url.port){
+      const link=document.createElement("a");
+      link.href=url.href;link.textContent="Curriculum source · "+url.hostname;
+      link.target="_blank";link.rel="noopener noreferrer";source.append(link);
+    }
+    el("button").hidden=el("article").hidden=false;
+    el("#status").hidden=true;
+  }catch{
+    if(location.hash===current)el("#status").textContent="This outline could not be opened. Check your connection or choose a semester in LearnMate.";
+  }
+}
+el("button").onclick=()=>window.print();
+window.addEventListener("hashchange",display);
+display();
+</script>
+</body>
+</html>

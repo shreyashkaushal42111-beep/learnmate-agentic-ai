@@ -28,8 +28,9 @@ export function collectionLink(title,href,campusHost=""){
     const u=new URL(href);
     const base=campusHost.replace(/^www\./,"");
     const campus=base.includes(".")&&(u.hostname===base||u.hostname.endsWith("."+base));
+    const outline=u.href.startsWith(archiveBase+"outline.html#")&&/^#U-\d{4,6}\/[\w-]+\/(?:1[0-2]|[1-9])$/.test(u.hash);
     if(u.protocol!=="https:"||u.port||u.username||u.password||
-        !campus&&!/(?:^|\.)(?:ac\.in|edu\.in|gov\.in)$/.test(u.hostname)&&
+        !campus&&!outline&&!/(?:^|\.)(?:ac\.in|edu\.in|gov\.in)$/.test(u.hostname)&&
         !/^https:\/\/shishya\.in\/universities\/[a-z0-9-]+\/question-papers(?:\/[\w-]+)*\/?$/.test(u.href)&&
         !/^https:\/\/www\.gkpad\.com\/(?:[\w/-]+\/|download\.php\?u=\$[\w-]+\.pdf)$/.test(u.href)&&
         !(/^https:\/\/www\.nmc\.org\.in\/wp-content\/uploads\/[^?#]+\.pdf$/i.test(u.href))&&

@@ -24,7 +24,7 @@ const create=(subject,level,project)=>({
 });
 
 test("Only the browser app and public data are published",()=>{
-  assert.deepEqual(fs.readdirSync(site).sort(),["academic-links.json","account.js","app.css","app.js","book.svg","campus.css","campus.js","catalog.json","cloud.js","collections","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","india","library.js","logo.svg","online.js","papers.json","pdf.js","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt","semester.js","semesters.json","study.js","sync.js","tutor.css","tutor.js","universities.json"]);
+  assert.deepEqual(fs.readdirSync(site).sort(),["academic-links.json","account.js","app.css","app.js","book.svg","campus.css","campus.js","catalog.json","cloud.js","collections","dashboard.css","focus.css","focus.js","google.svg","horizon.svg","index.html","india","library.js","logo.svg","online.js","outline.html","papers.json","pdf.js","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt","semester.js","semesters.json","study.js","sync.js","tutor.css","tutor.js","universities.json"]);
   assert.equal(Object.keys(catalog.lessons).length,140);
   assert.deepEqual(catalog.times["30"],[10,15,5]);
 });
@@ -469,6 +469,9 @@ test("Every indexed semester creates a syncable plan retaining the exact source 
     for(const p of programs)for(const [semester,subjects] of Object.entries(p.terms)){
       const match=semesterMatch(termIndex,id,p.title,semester);
       assert.equal(match?.program.key,p.key,p.title);
+      assert.ok(match.outline.endsWith("#"+id+"/"+p.key+"/"+semester));
+      assert.ok(collectionLink("Subject list",match.outline));
+      assert.equal(match.source===match.outline,!!p.sourceUnavailable);
       assert.ok(termLink("Syllabus",match.source));
       const info={course:p.title,semester,university,source:match.source,minutes:30,marker:"Semester source: "+id+"|"+p.key+"|"+semester};
       const groups=semesterSchedule(match.rows);
@@ -686,6 +689,9 @@ test("New academic sources match the selected institution, subject and semester"
   assert.ok(a.rows.some(s=>s.code==="ERE-122"));
   assert.ok(b.rows.some(s=>s.code==="ERE-223"));
   assert.notEqual(a.source,b.source);
+  assert.ok(a.program.sourceUnavailable);
+  assert.ok(termResources({school:schools.find(s=>s[0]==="U-0191"),course:a.program.title,
+    semester:1,university:"BGSBU",match:a}).includes("print subject list"));
   assert.equal(semesterMatch(termIndex,"U-0191","BTech EE",3),null);
   assert.ok(semesterMatch(termIndex,"U-0981","BA Psychology Hons",2).rows.some(s=>s.code==="AAH10-201"));
   assert.ok(collectionMatches(collection("U-0335"),"pyq","BA",1).some(x=>x.group.provider.includes("GKPad")));
