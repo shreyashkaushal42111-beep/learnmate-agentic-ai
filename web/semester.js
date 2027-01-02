@@ -47,7 +47,7 @@ export function semesterMatch(index,id,course,semester){
   const program=exactUniversity(universityMatches(programs,course,degreeAliases));
   if(!program||!Object.hasOwn(program.terms,semester))return null;
   const rows=program.terms[semester].map(([code,title,url])=>({
-    code,title,url,papers:index.byCode[termCode(id,code)]||[]
+    code,title,url,papers:code?(index.byCode[termCode(id,code)]||[]):[]
   }));
   const outline="https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/outline.html#"+id+"/"+program.key+"/"+semester;
   return {program,semester,rows,outline,source:program.sourceUnavailable?outline:program.sources?.[semester]||program.source,
@@ -505,9 +505,11 @@ export function mountSemester(root,onPreview,getSettings,local,readDraft){
       ${resources}</div>
       <button type="button" data-term="replace">Use my own syllabus instead</button>`;
     const checks=result.querySelectorAll("input");
-    checks.forEach((box,i)=>{box.checked=!excluded.has(match.rows[i].code);});
+    // Some curriculum tables list titles without paper codes.
+    const selectionKey=row=>JSON.stringify([row.code,row.title]);
+    checks.forEach((box,i)=>{box.checked=!excluded.has(selectionKey(match.rows[i]));});
     const generate=()=>{
-      excluded=new Set(match.rows.filter((_,i)=>!checks[i].checked).map(r=>r.code));
+      excluded=new Set(match.rows.filter((_,i)=>!checks[i].checked).map(selectionKey));
       prepare(match.rows.filter((_,i)=>checks[i].checked));
     };
     result.querySelector(".term-subjects").onchange=()=>{if(custom.hidden)generate();};

@@ -33,6 +33,16 @@ export function collectionLink(title,href,campusHost=""){
         !campus&&!outline&&!/(?:^|\.)(?:ac\.in|edu\.in|gov\.in)$/.test(u.hostname)&&
         !/^https:\/\/shishya\.in\/universities\/[a-z0-9-]+\/question-papers(?:\/[\w-]+)*\/?$/.test(u.href)&&
         !/^https:\/\/www\.gkpad\.com\/(?:[\w/-]+\/|download\.php\?u=\$[\w-]+\.pdf)$/.test(u.href)&&
+        !/^https:\/\/www\.karnatakastudy\.com\/(?:(?:bidar|mandya)-university-(?:bsc|ba|bpa)|papers\/(?:bidar|mandya)\/[a-z0-9-]+)\.html$/i.test(u.href)&&
+        !/^https:\/\/www\.(?:vsuonline|kswuonline|tmbuonline)\.com\/(?:(?:papers\/)?[a-z0-9-]+\.html)?$/i.test(u.href)&&
+        !/^https:\/\/www\.odishastudy\.com\/(?:ouhs-|papers\/ouhs\/)[a-z0-9-]+\.html$/i.test(u.href)&&
+        !/^https:\/\/dspace\.vblibrarynetwork\.in\/jsp\/handle\/123456789\/\d+$/.test(u.href)&&
+        !/^https:\/\/skbuonline\.in\/oldQP\/(?:(?:pgindex|ugsemindex|ugnep|bedindex|otherindex)\.php)?$/.test(u.href)&&
+        !/^https:\/\/campusbox\.in\/campus\/pyqs\/(?:#pyq-[a-z-]+)?$/.test(u.href)&&
+        !/^https:\/\/github\.com\/MCA-NITW\/Academic(?:\/tree\/main\/Sem-1)?$/.test(u.href)&&
+        !/^https:\/\/firstranker\.com\/(?:fr\/[A-Za-z0-9]+\/download-mbbs-hnbumu-[\w-]+|hemwati-nandan-bahuguna-uttarakhand-medical-education-university\/hnbumu-mbbs-[\w-]+\/)$/.test(u.href)&&
+        u.href!=="https://bvbcollegebidar.org/wp-content/uploads/2026/09/BCA-5th-and-6th-Sem-Syll.pdf"&&
+        !/^https:\/\/ghrstucdn\.s3\.ap-south-1\.amazonaws\.com\/pdf\/scheme\/[\w+-]+\.pdf$/i.test(u.href)&&
         !(/^https:\/\/www\.nmc\.org\.in\/wp-content\/uploads\/[^?#]+\.pdf$/i.test(u.href))&&
         !["drive.google.com","www.mystudentlibrary.in","pyqsearch.in"].includes(u.hostname))return "";
     return `<a target="_blank" rel="noopener noreferrer" href="${libraryEscape(u.href)}">${libraryEscape(title)} ↗</a>`;
@@ -56,6 +66,31 @@ export function paperYear(item){
   const dates=item.title.match(/\b(?:19\d\d|20[0-2]\d)\b/g);
   if(!dates)return 0;
   return Number(item.group?.scope==="Independent"?dates.at(-1):dates[0]);
+}
+
+// A paper archive can support revision even when the university hasn't
+// published a subject table. Keep different degrees and archive pages apart.
+export function revisionTopics(hits,course,semester){
+  const query=academicTokens(course);
+  if(!query.some(w=>degreeName.test(w)))return null;
+  const sets=new Map();
+  for(const {title,group,full,semester:exact,broad} of hits){
+    if(!full||!exact||broad||group?.provider!=="GKPad · paper listing")continue;
+    const parts=title.split(" · ");
+    if(parts.length!==4||academicTokens(parts[0]).join(" ")!==query.join(" "))continue;
+    if(!/^sem(?:ester)? \d+$/i.test(parts[2])||listedSemesters(parts[2])[0]!==Number(semester))continue;
+    if(!/^20\d\d\b/.test(parts[3])||!collectionLink("source",group.source))continue;
+    const topic=parts[1].trim();
+    if(topic.length<5||topic.length>110||/https?:|^paper \d|^question paper/i.test(topic))continue;
+    const key=academicTokens(topic).join(" ");
+    if(!key||!/\p{L}{3}/u.test(key))continue;
+    if(!sets.has(group.source))sets.set(group.source,new Map());
+    const titles=sets.get(group.source);
+    if(!titles.has(key))titles.set(key,topic);
+  }
+  const best=[...sets].sort((a,b)=>b[1].size-a[1].size)[0];
+  if(!best||best[1].size<2)return null;
+  return {url:best[0],topics:[...best[1].values()].slice(0,12)};
 }
 
 export function collectionMatches(groups,kind,query,semester,codes=[]){
@@ -362,6 +397,20 @@ export function mountLibrary(root,info,tools){
       }
       const reference=$(".model-reference");
       if(reference&&original&&!lists[0].length)reference.open=true;
+      const revision=original&&!match&&tools.use&&revisionTopics(lists[1],course,semester);
+      if(revision){
+        const panel=document.createElement("details");
+        panel.open=!lists[0].length;
+        panel.innerHTML='<summary>Revise from past papers · Semester '+Number(semester)+'</summary>'+
+          '<p>These topics come from independent exam listings and may cover different years or electives. Check them against your current syllabus.</p>'+
+          '<ul>'+revision.topics.map(t=>'<li>'+libraryEscape(t)+'</li>').join("")+'</ul>'+
+          campusLink("Check paper archive",revision.url)+
+          '<button type="button" class="main-act">Build a revision plan</button>';
+        panel.querySelector("button").onclick=()=>{
+          if(alive())tools.use(revision.topics,revision.url,"past paper revision");
+        };
+        results.append(panel);
+      }
       for(const [k,allHits] of lists.entries()){
         let hits=allHits;
         if(!hits.length)continue;

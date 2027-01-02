@@ -11,7 +11,7 @@ import {weekProgress} from "../_site/study.js";
 import {readPlan,changes,guestCandidates,syncQueue,desktopPlans,comparePlans} from "../_site/sync.js";
 
 import {metricMarkup,quizReview,quizCoaching,roadmapRequest,enhancedOutline,studyAlternatives,findPapers,readOutline,planDraft,buildCustom,paceData,quizData,officialDomain,worksheetPDF} from "../_site/campus.js";
-import {modelCurricula,collectionMatches,collectionLink,listedSemesters,academicTokens,matchPublicDocuments,candidateSubjects,selectedSubjects,subjectTable} from "../_site/library.js";
+import {modelCurricula,collectionMatches,collectionLink,listedSemesters,academicTokens,matchPublicDocuments,candidateSubjects,selectedSubjects,subjectTable,revisionTopics} from "../_site/library.js";
 import {syllabusURL,publicSyllabus} from "../worker/materials.mjs";
 import {streamAnswer} from "../_site/online.js";
 import {semesterPageRange,pdfTextLines,studyWindow,universityMatches,exactUniversity,semesterMatch,semesterPrompt,semesterSchedule,semesterDraft,relatedDocuments,termResources,termLink} from "../_site/semester.js";
@@ -482,7 +482,7 @@ test("Every indexed semester creates a syncable plan retaining the exact source 
       const item=buildCustom({...draft,minutes:30},crypto.randomUUID());
       assert.ok(readPlan(catalog,item),p.key+" semester "+semester);
       assert.ok(item.desktop.resources.includes(info.marker));
-      assert.deepEqual(draft.rows.slice(0,subjects.length).map(r=>r.topic),subjects.map(([k,t])=>(k+" · "+t).replaceAll(":"," –")));
+      assert.deepEqual(draft.rows.slice(0,subjects.length).map(r=>r.topic),subjects.map(([k,t])=>[k,t].filter(Boolean).join(" · ").replaceAll(":"," –")));
       assert.ok(!draft.rows.some(r=>r.task==="off topic"));
       count++;
     }
@@ -654,6 +654,27 @@ test("Supplementary links are public and traceable",()=>{
             assert.match(group.source,/^https:\/\/shishya\.in\/universities\/[\w-]+\/question-papers$/);
           }else if(group.provider==="GKPad · paper listing"){
             assert.match(url,/^https:\/\/www\.gkpad\.com\/download\.php\?u=\$[\w-]+\.pdf$/);
+          }else if(group.provider==="Karnataka Study · paper listing"){
+            const campus={"U-1311":"bidar","U-1050":"mandya"}[id];
+            assert.ok(campus&&group.source.startsWith("https://www.karnatakastudy.com/"+campus+"-university-"));
+            assert.ok(url.startsWith("https://www.karnatakastudy.com/papers/"+campus+"/"));
+          }else if(group.provider==="CampusBox · branch archive"){
+            assert.equal(id,"U-0334");
+            assert.ok(url.startsWith("https://campusbox.in/campus/pyqs/#pyq-"));
+          }else if(group.provider==="FirstRanker · paper listing"){
+            assert.equal(id,"U-0819");
+            assert.match(url,/^https:\/\/firstranker\.com\/fr\/\w+\/download-mbbs-hnbumu-/);
+          }else if(group.provider==="Odisha Study"){
+            assert.equal(id,"U-1299");
+            assert.ok(url.startsWith("https://www.odishastudy.com/papers/ouhs/"));
+          }else if(group.provider==="MCA-NITW · student archive"){
+            assert.equal(id,"U-0025");
+            assert.equal(url,"https://github.com/MCA-NITW/Academic/tree/main/Sem-1");
+          }else if(["KSWU Online","TMBU Online","VSU Online"].includes(group.provider)){
+            const host={"U-0044":"www.vsuonline.com","U-0076":"www.tmbuonline.com","U-0229":"www.kswuonline.com"}[id];
+            assert.equal(new URL(group.source).hostname,host);
+            assert.equal(new URL(url).hostname,host);
+            assert.match(new URL(url).pathname,/^\/papers\/[\w-]+\.html$/);
           }else assert.match(url,/^https:\/\/www\.mystudentlibrary\.in\/free[/?]/);
         }
       }
@@ -695,6 +716,41 @@ test("New academic sources match the selected institution, subject and semester"
   assert.equal(semesterMatch(termIndex,"U-0191","BTech EE",3),null);
   assert.ok(semesterMatch(termIndex,"U-0981","BA Psychology Hons",2).rows.some(s=>s.code==="AAH10-201"));
   assert.ok(collectionMatches(collection("U-0335"),"pyq","BA",1).some(x=>x.group.provider.includes("GKPad")));
+});
+
+test("Revision plans use identified papers from one degree, archive and semester",()=>{
+  const papers=collectionMatches(collection("U-0327"),"pyq","BSc",4);
+  const revision=revisionTopics(papers,"B.Sc.",4);
+  assert.ok(revision?.topics.length>=2);
+  assert.equal(new Set(revision.topics).size,revision.topics.length);
+  assert.equal(revisionTopics(papers,"BSc",3),null);
+  assert.equal(revisionTopics(papers,"MSc",4),null);
+  assert.equal(revisionTopics(papers,"BSc Physics",4),null);
+  assert.equal(revisionTopics(papers.map(p=>({...p,broad:true})),"BSc",4),null);
+  assert.equal(revisionTopics([papers[0],papers[0]],"BSc",4),null);
+});
+
+test("Campus-specific syllabi work with and without printed subject codes",()=>{
+  const bca=semesterMatch(termIndex,"U-1311","BCA",5);
+  assert.ok(bca.rows.some(s=>s.code==="SEPBCAT13"&&s.title==="Python Programming"));
+  assert.equal(semesterMatch(termIndex,"U-1311","BCA",4),null);
+  assert.ok(semesterMatch(termIndex,"U-0505","BCA",1).rows.some(s=>s.code==="BCA1001T"));
+  const blank=semesterMatch(termIndex,"U-0349","BCA",1);
+  assert.ok(blank.rows.some(s=>!s.code&&s.title==="Digital Logic Design"&&!s.papers.length));
+  assert.ok(collectionMatches(collection("U-0031"),"pyq","English",1).some(p=>p.semester));
+  assert.equal(collectionLink("bad","https://www.karnatakastudy.com/papers/unknown/123.html"),"");
+  assert.equal(collectionLink("bad","https://ghrstucdn.s3.ap-south-1.amazonaws.com/pdf/scheme/a.pdf?next=1"),"");
+});
+
+test("University libraries keep papers, syllabus records and third-party listings distinct",()=>{
+  const vb=collection("U-0589");
+  assert.ok(collectionMatches(vb,"syllabus","Chemistry",1).some(x=>x.group.scope==="University"));
+  assert.ok(collectionMatches(vb,"pyq","Economics",4).some(x=>x.semester&&x.group.kind==="pyq"));
+  const vsu=collectionMatches(collection("U-0044"),"pyq","BCA",4);
+  assert.ok(vsu.some(x=>x.semester&&x.group.scope==="Independent"));
+  assert.ok(!vsu.some(x=>x.title.includes(" 1 SEM ")));
+  assert.equal(collectionLink("bad","https://dspace.vblibrarynetwork.in/jsp/handle/123456789/12?redirect=1"),"");
+  assert.equal(collectionLink("bad","https://www.tmbuonline.com/papers/fake.html.exe"),"");
 });
 
 test("Reference courses are optional, semester-specific and region-aware",()=>{

@@ -77,7 +77,7 @@ async function display(){
     for(const [code,title] of rows){
       const tr=el("tbody").insertRow();
       const th=document.createElement("th");
-      th.scope="row";th.textContent=code;
+      th.scope="row";th.textContent=code||"—";
       tr.append(th);tr.insertCell().textContent=title;
     }
     const source=el("#source");

@@ -20,16 +20,18 @@ Choose **View or print subject list** for any indexed semester. The page opens t
 
 | Resource | Indexed coverage |
 | --- | --- |
-| Syllabus links | 29,134 links at 517 institutions |
-| Past exam paper links | 33,860 links at 48 institutions |
-| Institutions with document links | 543 |
-| Additional programme outlines and course pages | 722 links at 69 institutions |
-| Independent paper listings | 5,584 links at 59 institutions |
-| Course collections | 2,435 links at 32 institutions |
-| Institutions with a university portal or university document | 845 |
-| Institutions with at least one source, including guides | 1,105 of 1,400 |
+| Syllabus links | 29,258 links at 557 institutions |
+| Past exam paper links | 38,624 links at 50 institutions |
+| Institutions with document links | 585 |
+| Additional programme outlines and course pages | 1,076 links at 114 institutions |
+| Independent paper listings and semester archives | 29,921 links at 78 institutions |
+| Course collections | 2,450 links at 35 institutions |
+| Institutions with a university portal or university document | 921 |
+| Institutions with at least one source, including guides | 1,193 of 1,400 |
 
-Course suggestions draw on document titles at 435 institutions. **Find materials** searches the catalogue. A course with semester numbers has an indexed subject list for those terms. Only 39 institutions have both a syllabus or outline and an exam link or collection indexed. These may cover different programmes, terms or batches.
+Course suggestions draw on document titles at 505 institutions. **Find materials** searches the catalogue. A course with semester numbers has an indexed subject list for those terms. At 46 institutions the catalogue includes both a syllabus or outline and an exam link or collection. These may cover different programmes, terms or batches. Another 207 institutions have no indexed source yet.
+
+**Revision from past papers.** When no subject list is available, **Build a revision plan** can use topics from matching GKPad listings. This option needs at least two different topics from the same course, semester and archive page. Check the proposed topics against your current syllabus. For example, [Visva-Bharati’s syllabus archive](https://dspace.vblibrarynetwork.in/jsp/handle/123456789/18) and [exam archive](https://dspace.vblibrarynetwork.in/jsp/handle/123456789/17) let you compare different editions.
 
 **Exam preparation.** Use the subject name or paper code, then narrow the results by year. Links include [Uttarakhand Open University](https://www.uou.ac.in/old-question-papers), [CES College](https://cescollege.ac.in/question-papers/), [KVA DAV College](https://www.kvadav.ac.in/infrastructure/library/old-question-papers/) and [My Student Library](https://www.mystudentlibrary.in/free). The [NIT Arunachal student archive](https://pyq.nitap.ac.in/papers) lists branch and semester details. [Shishya](https://shishya.in/university-question-papers) groups papers by course. [GKPad](https://www.gkpad.com/university-papers/) links lead to independent listings and may require an extra step to open the paper. Each supplementary record identifies its university, college or independent provider. A collection can include several papers. Verify the code, date and scheme on the paper.
 
@@ -41,7 +43,7 @@ The reader sends only the institution ID and catalogue position to the Cloudflar
 
 The directory includes 1,400 university entries in 34 states and union territories. It uses names, institutional domains and IDs from an [AISHE directory snapshot](https://github.com/arpitagarwala/indian-institutions-data/blob/main/data/json/universities.json). Confirm the current institution at the [AISHE directory](https://dashboard.aishe.gov.in/hedirectory). Directory coverage and document coverage differ.
 
-- **Indexed subjects** cover 185 programmes and 1,002 programme–semester combinations across 33 institutions, including [IIT Palakkad](https://cse.iitpkd.ac.in/btech-curriculum-2022/), [IIT Goa](https://iitgoa.ac.in/AcademicCurriculum/curriculum.php?br=CSE&year=2018), [University of Delhi](https://academicaffairs.du.ac.in/syllabi/), [IGNOU](https://www.ignou.ac.in/schools/ODL/programmes/0), [Anna University](https://cac.annauniv.edu/aidetails/revision_ai_ug_cands_2025ft.html), [VTU](https://vtu.ac.in/pdf/2022_3to8/38csesch.pdf) and AKTU. Some lists include only core papers or certain years. Check the regulation and source. AKTU references include [Student Toolkit](https://studenttoolkit.in/aktu/syllabus/btech/cse/2nd-year), a college curriculum and a third-party paper archive.
+- **Indexed subjects** cover 290 programmes and 1,520 programme–semester combinations across 79 institutions, including [IIT Palakkad](https://cse.iitpkd.ac.in/btech-curriculum-2022/), [IIT Goa](https://iitgoa.ac.in/AcademicCurriculum/curriculum.php?br=CSE&year=2018), [University of Delhi](https://academicaffairs.du.ac.in/syllabi/), [IGNOU](https://www.ignou.ac.in/schools/ODL/programmes/0), [Anna University](https://cac.annauniv.edu/aidetails/revision_ai_ug_cands_2025ft.html), [VTU](https://vtu.ac.in/pdf/2022_3to8/38csesch.pdf) and AKTU. Some lists include only core papers or certain years. Check the regulation and source. AKTU references include [Student Toolkit](https://studenttoolkit.in/aktu/syllabus/btech/cse/2nd-year), a college curriculum and a third-party paper archive.
 - **Past papers** match the university and course code or a semester collection. The app identifies broader departmental archives separately. For other courses, it shows related document titles, institutional portals and clearly labelled searches when available. The directory contains links, not copies of university materials.
 - **Optional local files** can still be opened from your device. PDFs require selectable text, up to 250 pages and 20 MB. The local file stays on your device. The PDF reader is [PDF.js 6.5.438](https://www.npmjs.com/package/pdfjs-dist/v/6.5.438) under its [Apache licence](web/pdfjs-LICENSE.txt).
 
