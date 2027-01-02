@@ -35,6 +35,13 @@ export function collectionLink(title,href,campusHost=""){
         !/^https:\/\/www\.gkpad\.com\/(?:[\w/-]+\/|download\.php\?u=\$[\w-]+\.pdf)$/.test(u.href)&&
         !/^https:\/\/www\.karnatakastudy\.com\/(?:(?:bidar|mandya)-university-(?:bsc|ba|bpa)|papers\/(?:bidar|mandya)\/[a-z0-9-]+)\.html$/i.test(u.href)&&
         !/^https:\/\/www\.(?:vsuonline|kswuonline|tmbuonline)\.com\/(?:(?:papers\/)?[a-z0-9-]+\.html)?$/i.test(u.href)&&
+        !/^https:\/\/www\.(?:mpmsuonline|dseuonline)\.com\/(?:(?:papers\/)?[a-z0-9-]+\.html)?$/.test(u.href)&&
+        !/^https:\/\/www\.beuconnect\.in\/(?:syllabus|pyq)(?:\/[a-z0-9-]+){0,3}$/.test(u.href)&&
+        !/^https:\/\/aiimsbhubaneswar\.nic\.in\/(?:curriculum-new\/|wp-content\/uploads\/(?:2024\/07\/AIIMS-BBSR-(?:MD_MS_MDS-curriculum|DM_MCh-Curriculum)|2025\/09\/(?:Paramedical-Curriculum-2024|MBBS-Curriculum))\.pdf)$/.test(u.href)&&
+        u.href!=="https://www.mituniversitysikkim.com/courses/bsc-in-computer-science-and-it"&&
+        u.href!=="https://www.nplindia.org/wp-content/uploads/2021/10/f02-Advanced-Course-AcSIR_NPL_Final.pdf"&&
+        !/^https:\/\/github\.com\/ashish-3916\/academic_nsut(?:\/tree\/main\/sem%207)?$/.test(u.href)&&
+        !/^https:\/\/github\.com\/Disha0611\/NFSU(?:\/blob\/main\/MSc%20Cyber%20Security%20-%20Draft%20Syllabus\.pdf|\/tree\/main\/SEM%20I{1,2}\/Previous%20Year%20Papers)?$/.test(u.href)&&
         !/^https:\/\/www\.odishastudy\.com\/(?:ouhs-|papers\/ouhs\/)[a-z0-9-]+\.html$/i.test(u.href)&&
         !/^https:\/\/dspace\.vblibrarynetwork\.in\/jsp\/handle\/123456789\/\d+$/.test(u.href)&&
         !/^https:\/\/skbuonline\.in\/oldQP\/(?:(?:pgindex|ugsemindex|ugnep|bedindex|otherindex)\.php)?$/.test(u.href)&&
@@ -94,13 +101,18 @@ export function revisionTopics(hits,course,semester){
 }
 
 export function collectionMatches(groups,kind,query,semester,codes=[]){
-  const degree=academicTokens(query).find(t=>degreeName.test(t));
+  const tokens=academicTokens(query),degree=tokens.find(t=>degreeName.test(t));
+  const branch=tokens.length>1&&degree&&tokens.join(" ");
+  // When the student names an indexed branch, keep similarly named branches separate.
+  const exactBranch=branch&&groups.some(g=>g.branchSpecific&&g.items.some(([label])=>
+    academicTokens(label.split(" · ")[0]).join(" ")===branch));
   const hits=[];
   for(const group of groups){
     if(group.kind!==kind&&!(kind==="pyq"&&["collection","listing"].includes(group.kind))&&
         !(kind==="syllabus"&&group.kind==="curriculum"))continue;
     let rows=query?matchPublicDocuments(group.items,query,semester,codes):group.items.map(([title,url])=>({title,url}));
-    if(query&&degree&&!rows.length&&group.kind==="collection"){
+    if(exactBranch&&group.branchSpecific)rows=rows.filter(r=>academicTokens(r.title.split(" · ")[0]).join(" ")===branch);
+      if(query&&degree&&!rows.length&&group.kind==="collection"&&!group.branchSpecific){
       // A course-wide collection is explicitly labelled, never a branch match.
       rows=matchPublicDocuments(group.items,degree,semester).map(r=>({...r,broad:true}));
     }

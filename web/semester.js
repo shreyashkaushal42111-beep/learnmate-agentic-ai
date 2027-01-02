@@ -1,4 +1,4 @@
-import {mountLibrary} from "./library.js";
+import {collectionLink,mountLibrary} from "./library.js";
 import {online,dictation} from "./online.js";
 
 // The directory, syllabus rows and exam references have different coverage.
@@ -47,7 +47,8 @@ export function semesterMatch(index,id,course,semester){
   const program=exactUniversity(universityMatches(programs,course,degreeAliases));
   if(!program||!Object.hasOwn(program.terms,semester))return null;
   const rows=program.terms[semester].map(([code,title,url])=>({
-    code,title,url,papers:code?(index.byCode[termCode(id,code)]||[]):[]
+    code,title,url,papers:code?(index.byCode[termCode(id,code)]||[]):[],
+    listing:code?program.paperListings?.[semester]?.[code]:undefined
   }));
   const outline="https://shreyashkaushal42111-beep.github.io/learnmate-agentic-ai/outline.html#"+id+"/"+program.key+"/"+semester;
   return {program,semester,rows,outline,source:program.sourceUnavailable?outline:program.sources?.[semester]||program.source,
@@ -86,13 +87,15 @@ export function termResources({school,university,course,semester,match,docs=[]})
   const colleges=what=>"https://www.google.com/search?q="+encodeURIComponent(
     `"${university.split(",")[0]}" "${course}" semester ${semester} ${what} (site:ac.in OR site:edu.in)`);
   const papers=match?.rows.filter(r=>r.papers.length)||[];
+  const practice=(match?.rows||[]).filter(r=>r.listing).map(r=>collectionLink(r.title,r.listing)).filter(Boolean);
   const pdfs=[...new Map((match?.rows||[]).filter(r=>r.url).map(r=>[r.url,[r.title,r.url]])).values()];
   const portals=school?.[5]||[];
   const syllabus=match?termLink("View or print subject list",match.outline)+
-    (match.program?.sourceUnavailable?"":termLink("Syllabus source",match.source))+
+    (match.program?.sourceUnavailable?"":termLink(match.program?.independent?"Independent outline · "+match.program.independent:"Syllabus source",match.source))+
     links(pdfs.map(([name,url])=>[pdfs.length===1?"Semester syllabus PDF":name,url])):"";
   const related=relatedDocuments(docs,course,semester);
   return `<div class="term-sources">${syllabus}
+    ${practice.length?`<h4>Past papers by subject · ${termEscape(match.program.independent)}</h4>${practice.join(" ")}`:""}
     ${papers.length?`<h4>Previous papers by subject code</h4>${papers.map(r=>`<div><b>${termEscape(r.code)}</b> ${links(r.papers)}</div>`).join("")}`:""}
     ${match?.exams.length?`<h4>Semester ${Number(semester)} papers · college archive</h4>${links(match.exams)}`:""}
     ${match?.archives.length?`<h4>Department paper collections · check semester</h4>${links(match.archives)}`:""}
@@ -126,7 +129,7 @@ University: ${university}
 Course: ${course}${semester?", semester "+semester:""}. Study sessions: ${minutes} minutes. ${info.timing||""}
 ${context}
 `;
-  return prefix+groups.map((group,i)=>`W${i+1}: `+group.map(r=>termText(r.code,r.title)+(r.papers?.length?" [past paper]":"")).join("; ")).join("\n");
+  return prefix+groups.map((group,i)=>`W${i+1}: `+group.map(r=>termText(r.code,r.title)+(r.papers?.length||r.listing?" [past paper]":"")).join("; ")).join("\n");
 }
 
 export function semesterDraft(info,groups,result){
@@ -139,7 +142,7 @@ export function semesterDraft(info,groups,result){
     const week=ai?lines[i]:null;
     const exercise=group[0].revision?"Attempt a timed practice set. Check each answer and revisit the weakest subject.":
       "Explain each subject from memory, work one example per subject, then correct it against your notes.";
-    const practice=(clean(week?.task)||exercise)+(group.some(r=>r.papers?.length)?" Try one question from the linked past paper.":"");
+    const practice=(clean(week?.task)||exercise)+(group.some(r=>r.papers?.length||r.listing)?" Try one question from the linked past paper.":"");
     return group.map((r,j)=>{
       const topic=termText(r.code,r.title).replaceAll(":"," –");
       const intro=j===0&&group.length===1?clean(week?.explain).slice(0,998-topic.length):"";
@@ -438,6 +441,7 @@ export function mountSemester(root,onPreview,getSettings,local,readDraft){
     const match=school&&semesterMatch(index,school[0],degree.value,semester);
     const course=match?.program.title||degree.value.trim();
     info={school,university,course,semester,match,source:match?.source||"",
+      reference:match?.program?.independent||"",
       marker:match?`Semester source: ${school[0]}|${match.program.key}|${semester}`:""};
     const resources=termResources(info);
     const topicList=custom.querySelector("textarea"),sourceLink=custom.querySelector('input[type="url"]');

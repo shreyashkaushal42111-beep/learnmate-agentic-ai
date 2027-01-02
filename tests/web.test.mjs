@@ -654,6 +654,20 @@ test("Supplementary links are public and traceable",()=>{
             assert.match(group.source,/^https:\/\/shishya\.in\/universities\/[\w-]+\/question-papers$/);
           }else if(group.provider==="GKPad · paper listing"){
             assert.match(url,/^https:\/\/www\.gkpad\.com\/download\.php\?u=\$[\w-]+\.pdf$/);
+          }else if(group.provider==="BEU Connect"){
+            assert.equal(id,"U-1291");
+            assert.match(url,/^https:\/\/www\.beuconnect\.in\/(?:syllabus|pyq)\/[a-z-]+\/[1-8](?:st|nd|rd|th)-sem(?:\/[a-z0-9-]+)?$/);
+          }else if(group.provider==="DSEU Online"||group.provider==="MPMSU Online"){
+            const host={"U-0996":"www.mpmsuonline.com","U-1146":"www.dseuonline.com"}[id];
+            assert.equal(new URL(group.source).hostname,host);
+            assert.equal(new URL(url).hostname,host);
+            assert.match(new URL(url).pathname,/^\/papers\/[a-z0-9-]+\.html$/);
+          }else if(group.provider==="NFSU Gandhinagar · student archive"){
+            assert.equal(id,"U-0593");
+            assert.ok(url.startsWith("https://github.com/Disha0611/NFSU/"));
+          }else if(group.provider==="NSUT · student archive"){
+            assert.equal(id,"U-1056");
+            assert.equal(url,"https://github.com/ashish-3916/academic_nsut/tree/main/sem%207");
           }else if(group.provider==="Karnataka Study · paper listing"){
             const campus={"U-1311":"bidar","U-1050":"mandya"}[id];
             assert.ok(campus&&group.source.startsWith("https://www.karnatakastudy.com/"+campus+"-university-"));
@@ -697,6 +711,56 @@ test("College and independent paper indexes respect course, term and university"
   assert.ok(!collectionMatches(collection("U-0318"),"pyq","BCA",2).length);
   assert.ok(collectionMatches(collection("U-0623"),"pyq","BAHI",1).some(x=>x.title.includes("BAHI")));
   assert.ok(!collectionMatches(collection("U-0052"),"syllabus","BA History",1).some(x=>/Bhattadev/i.test(x.title)));
+});
+
+test("Bihar Engineering University separates the batch, branch and semester",()=>{
+  const id="U-1291",campus=collection(id);
+  const match=semesterMatch(termIndex,id,"B.Tech CSE",6);
+  assert.ok(match.rows.some(s=>s.code==="100602"&&s.title==="Computer Networks"));
+  assert.equal(match.source,"https://www.beuconnect.in/syllabus/cse/6th-sem");
+  assert.equal(match.program.independent,"BEU Connect");
+  const networks=match.rows.find(s=>s.code==="100602");
+  assert.equal(networks.listing,"https://www.beuconnect.in/pyq/cse/6th-sem/computer-networks");
+  assert.ok(termResources({university:"BEU",course:"BTech CSE",semester:6,match}).includes(networks.listing));
+  const electrical=collectionMatches(campus,"pyq","BTech Electrical Engineering",4);
+  assert.ok(electrical.length&&electrical.every(h=>h.url.includes("/pyq/electrical/4th-sem")));
+  assert.match(termResources({university:"BEU",course:"BTech CSE",semester:6,match}),/Independent outline/);
+  const official=semesterMatch(termIndex,id,"BTech CSE 2024",1);
+  assert.equal(new URL(official.source).hostname,"beu-bih.ac.in");
+  assert.ok(official.rows.some(s=>s.code==="100110"&&s.title==="Engineering Physics"));
+  assert.equal(semesterMatch(termIndex,id,"BTech CSE 2024",6),null);
+  const hits=collectionMatches(campus,"pyq","BTech CSE",6);
+  assert.ok(hits.some(h=>h.title.includes("Computer Networks")));
+  assert.ok(hits.every(h=>h.url.includes("/pyq/cse/6th-sem")));
+  assert.equal(collectionMatches(campus,"pyq","BTech Aerospace",6).length,0);
+  for(const u of ["https://www.beuconnect.in/pyq/cse/6th-sem?redirect=1",
+    "https://github.com/Disha0611/NFSU/tree/main/other","https://www.mpmsuonline.com/account/login.html"])
+    assert.equal(collectionLink("bad",u),"");
+});
+
+test("Course tables retain real codes and campuses, including uncoded subjects",()=>{
+  const des=semesterMatch(termIndex,"U-1306","BCA",1);
+  assert.ok(des.rows.some(s=>!s.code&&s.title==="Mathematics for Computer Science"));
+  assert.ok(semesterMatch(termIndex,"U-1055","MS PhD Biotechnology",1).rows.some(s=>s.code==="RCB 301"&&s.title==="Biochemistry"));
+  assert.ok(semesterMatch(termIndex,"U-0990","BCA",1).rows.some(s=>s.code==="BCAP01001"));
+  const kolkata=semesterMatch(termIndex,"U-0779","BCA",1);
+  const patna=semesterMatch(termIndex,"U-0964","BCA",1);
+  assert.equal(new URL(kolkata.source).hostname,"kolkata.amity.edu");
+  assert.equal(new URL(patna.source).hostname,"patna.amity.edu");
+  assert.notDeepEqual(kolkata.rows,patna.rows);
+  assert.ok(collection("U-1052").every(g=>g.source.includes("/aiims_kalyani/")));
+  assert.ok(collection("U-1187").every(g=>g.provider!=="NFSU Gandhinagar · student archive"));
+  for(const [id,programs] of Object.entries(termIndex.programs)){
+    for(const program of programs)for(const [term,links] of Object.entries(program.paperListings||{})){
+      const hit=semesterMatch(termIndex,id,program.title,term);
+      const allowed=collectionMatches(collection(id),"pyq",program.title,term);
+      for(const [code,url] of Object.entries(links)){
+        assert.ok(hit.rows.some(r=>r.code===code&&r.listing===url),url);
+        assert.ok(allowed.some(h=>h.url===url),url);
+        assert.ok(collectionLink("Papers",url));
+      }
+    }
+  }
 });
 
 test("New academic sources match the selected institution, subject and semester",()=>{
